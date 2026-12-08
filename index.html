@@ -153,6 +153,9 @@ h1,h2{white-space:nowrap}
 .ec.cp{box-shadow:0 0 0 3px var(--red)}
 @keyframes pulse2{50%{transform:scale(1.12)}}
 .spc .ec{margin:5px 0}
+.stage{position:relative;width:100%}
+.stage .bt{margin:0}
+.ec.nc{background:transparent;border:2px dashed rgba(245,240,226,.55);color:var(--mute)}
 .coach{flex:none;background:var(--card);color:var(--cink);border-radius:16px;padding:10px 12px;font-size:15px;line-height:1.4;max-height:34vh;overflow-y:auto;box-shadow:0 10px 24px -14px rgba(0,0,0,.6)}
 .coach[hidden]{display:none}
 .coach .ch{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;font-size:13px;font-weight:700;color:var(--red);letter-spacing:.3px}
@@ -646,7 +649,7 @@ function playersStrip(){
     $('players').innerHTML=[['Us','You + Hank',0],['Them','Rosa + Mae',1]].map(([a,b,i])=>`<div class="pl"><b>${a}: ${b}</b><span>Marks <span class="sc">${G.marks[i]}</span> / ${G.target}${G.phase==='play'?` · ${G.pts[i]} pts`:''}</span></div>`).join('');return;
   }
   $('players').style.gridTemplateColumns=`repeat(${G.np},minmax(0,1fr)) auto`;
-  $('players').innerHTML=G.hands.map((h,p)=>`<div class="pl${G.turn===p&&G.phase==='play'?' on':''}"><b>${NAMES[p]}</b><span><span class="sc">${G.scores[p]}</span>${G.mode==='train'?' pips':' pts'}</span><span>${plural(h.length,'tile')}</span></div>`).join('')+`<div class="pl by" aria-label="${G.bone.length} dominoes left in the boneyard"><span class="sc">${G.bone.length}</span><span class="byl">boneyard</span></div>`;
+  $('players').innerHTML=G.hands.map((h,p)=>`<div class="pl${G.turn===p&&G.phase==='play'?' on':''}"><b>${NAMES[p]}</b><span><span class="sc">${G.scores[p]}</span>${G.mode==='train'?' pips':' pts'}</span><span>${plural(h.length,'tile')}</span>${G.mode==='fives'&&G.lt&&G.lt[p]!=null?`<span>Last turn ${G.lt[p]?'<b style="color:var(--gold)">+'+G.lt[p]+'</b>':'0'}</span>`:''}</div>`).join('')+`<div class="pl by" aria-label="${G.bone.length} dominoes left in the boneyard"><span class="sc">${G.bone.length}</span><span class="byl">boneyard</span></div>`;
 }
 function subLine(){
   if(G.mode==='42')return`Hand ${G.round}`;
@@ -662,8 +665,6 @@ function render(){
   const L=myLegal(),plays=L.filter(m=>m.k==='play');
   targets=sel?plays.filter(m=>D.same(m.t,sel)).map(m=>m.to):[];
   const C=OPT.coach?coach():null;CPICK=C?C.pick:null;PICK=CPICK&&CPICK.k==='play'?CPICK:null;
-  if(G.mode==='42')board42(L);else if(G.mode==='train')boardTrain();else boardLine();
-  if(G.phase==='roundOver'||G.phase==='over')$('board').insertAdjacentHTML('beforeend',`<div class="overlay">${resultPanel()}</div>`);
   // message
   let m=lastMsg();
   if(G.turn===0&&G.phase!=='roundOver'&&G.phase!=='over'){
@@ -689,7 +690,13 @@ function render(){
   if(n<=8){const px=Math.max(26,Math.min(46,Math.floor((W-(n-1)*6)/Math.max(n,1))));html=h.map((t,i)=>handTile(t,i,'v',px,plays)).join('')}
   else{const rows=Math.ceil(n/5),per=Math.ceil(n/rows),px=Math.max(20,Math.min(30,Math.floor((W-(per-1)*6)/(2*per))));html=h.map((t,i)=>handTile(t,i,'h',px,plays)).join('')}
   $('hand').innerHTML=html||'<span class="empty">No tiles left</span>';
+  drawBoard(L);
 }
+function drawBoard(L){
+  if(G.mode==='42')board42(L||myLegal());else if(G.mode==='train')boardTrain();else boardLine();
+  if(G.phase==='roundOver'||G.phase==='over')$('board').insertAdjacentHTML('beforeend',`<div class="overlay">${resultPanel()}</div>`);
+}
+let bh0=0;new ResizeObserver(()=>{const h=$('board').clientHeight;if(G&&view==='game'&&(G.mode==='draw'||G.mode==='fives')&&Math.abs(h-bh0)>2){bh0=h;drawBoard()}}).observe($('board'));
 function handTile(t,i,o,px,plays){
   const ok=plays.some(m=>D.same(m.t,t)),isSel=sel&&D.same(sel,t),myTurnPlay=G.turn===0&&(G.phase==='play'||(G.mode!=='42'&&G.phase==='play'));
   const c=(isSel?'sel':ok?'ok':(myTurnPlay&&plays.length?'no':''))+(PICK&&!isSel&&D.same(PICK.t,t)?' pick':'');
@@ -710,9 +717,10 @@ $('board').addEventListener('click',e=>{
   const tr=e.target.closest('[data-tr]');if(tr){const v=tr.dataset.tr;human({k:'trump',v:v==='d'||v==='nt'?v:+v});return}
   const r=e.target.closest('[data-to]');if(r&&sel){const to=r.dataset.to,toV=to==='M'||isNaN(+to)?to:+to;const m=myLegal().find(m=>m.k==='play'&&D.same(m.t,sel)&&String(m.to)===String(toV));if(m)human(m)}
 });
-function human(m){if(!G||G.turn!==0)return;if(!D.legal(G,0).some(x=>JSON.stringify(x)===JSON.stringify(m)))return;sel=null;D.apply(G,m);G.moves++;G.n=(G.n||0)+1;G.ack=G.n;save();loop()}
+function noteTurn(p,m){if(m.k==='play'||m.k==='pass'){if(!G.lt||G.lt.length!==G.np)G.lt=Array(G.np).fill(null);G.lt[p]=m.k==='play'?((G.last&&G.last.sc)||0):0}}
+function human(m){if(!G||G.turn!==0)return;if(!D.legal(G,0).some(x=>JSON.stringify(x)===JSON.stringify(m)))return;sel=null;const pp=G.turn;D.apply(G,m);noteTurn(pp,m);G.moves++;G.n=(G.n||0)+1;G.ack=G.n;save();loop()}
 function nextOrRestart(k){
-  if(k==='next'){D.nextRound(G);sel=null;save();loop()}
+  if(k==='next'){D.nextRound(G);G.lt=null;sel=null;save();loop()}
   else if(k==='again'){const o=SU&&mode===G.mode?SU:MODES[G.mode].def;G=D.newMatch(G.mode,Object.assign({},MODES[G.mode].def,(()=>{try{return JSON.parse(localStorage.getItem('dom-setup-'+G.mode))||{}}catch(e){return{}}})()));G.id=gid();G.t=0;G.moves=0;save();loop()}
   else if(k==='home'){clearSave(G.mode);show('home');drawHome()}
 }
@@ -723,7 +731,7 @@ function loop(){
   if(waiting())return;
   const m=D.cpu(G);let d=m.k==='draw'?320:700;if(OPT.coach)d=m.k==='draw'?600:900;
   if(G.mode==='42'){if(G.phase!=='play')d=650;else if(!G.trick.length&&G.lastTrick&&G.last&&G.last.k==='play')d=1400}
-  T=setTimeout(()=>{if(!G||view!=='game'||!$('tut').hidden||!$('help').hidden)return;D.apply(G,m);G.n=(G.n||0)+1;save();loop()},d);
+  T=setTimeout(()=>{if(!G||view!=='game'||!$('tut').hidden||!$('help').hidden)return;const pp=G.turn;D.apply(G,m);noteTurn(pp,m);G.n=(G.n||0)+1;save();loop()},d);
 }
 
 /* ---------- coach ---------- */
@@ -841,35 +849,73 @@ const isNew=t=>{const l=lastPlay();return l&&((l[0]===t[0]&&l[1]===t[1])||(l[0]=
 const bt=(a,b,o,px)=>`<span class="bt${isNew([a,b])?' new':''}">${dsvg(a,b,o,px)}</span>`;
 const chainTiles=arr=>arr.map(o=>D.dbl(o)?bt(o[0],o[1],'v',18):bt(o[0],o[1],'h',18)).join('');
 let PICK=null,CPICK=null;
-function ec(arm,v){const tg=targets.includes(arm),cp=PICK&&PICK.to===arm&&sel&&D.same(sel,PICK.t);return`<button class="ec${tg?' tgt':''}${cp?' cp':''}" ${tg?`data-to="${arm}" aria-label="Play on the ${arm==='L'?'left':arm==='R'?'right':arm==='U'?'top':'bottom'} end"`:'tabindex="-1" aria-label="Open end '+v+'"'}>${v}</button>`}
+function ec(arm,v,st,nc){const tg=targets.includes(arm),cp=PICK&&PICK.to===arm&&sel&&D.same(sel,PICK.t);return`<button class="ec${tg?' tgt':''}${cp?' cp':''}${nc&&!tg?' nc':''}" style="${st}" ${tg?`data-to="${arm}" aria-label="Play on the ${ARM[arm]}"`:`tabindex="-1" aria-label="Open end ${v}${nc?', not counted yet':''}"`}>${v}</button>`}
+/* lay the line out like a real table: straight runs that turn a corner at the edge and snake back */
+function layoutLine(){
+  const A=G.arms,s=G.start,items=[],chips=[],ES=D.ends(G),ev=a=>(ES.find(e=>e.arm===a)||{}).v,isOpen=a=>ES.some(e=>e.arm===a);
+  const put=(x,y,w,h,a,b)=>items.push({x,y,w,h,a,b,o:w>h?'h':'v'});
+  let sx0,sx1;
+  if(D.dbl(s)){put(-1,-1,2,4,s[0],s[1]);sx0=-1;sx1=1}else{put(-2,0,4,2,s[0],s[1]);sx0=-2;sx1=2}
+  const WR=16;
+  const snake=(arr,cx,xmin,xmax,dir,vy,arm)=>{
+    let by=0,prevX=false;
+    for(const o of arr){
+      const d=D.dbl(o),len=d?2:4,fits=dir>0?cx+len<=xmax:cx-len>=xmin;
+      if(fits){
+        if(d){put(dir>0?cx:cx-2,by-1,2,4,o[0],o[1]);prevX=true}
+        else{put(dir>0?cx:cx-4,by,4,2,dir>0?o[0]:o[1],dir>0?o[1]:o[0]);prevX=false}
+        cx+=dir*len;
+      }else{
+        const x=dir>0?cx-2:cx,ext=prevX?1:0,y0=vy>0?by+2+ext:by-4-ext;
+        put(x,y0,2,4,vy>0?o[0]:o[1],vy>0?o[1]:o[0]);
+        by=vy>0?y0+2:y0;cx=dir>0?x:x+2;dir=-dir;prevX=false;
+      }
+    }
+    chips.push({arm,v:ev(arm),cx:dir>0?cx+1.7:cx-1.7,cy:by+1,nc:false});
+  };
+  snake(A.R,sx1,sx1,sx1+WR,1,1,'R');
+  snake(A.L,sx0,sx0-WR,sx0,-1,-1,'L');
+  if(G.spinner&&isOpen('U')){
+    for(const [arm,vy] of [['U',-1],['D',1]]){
+      let cy=vy<0?-1:3;
+      for(const o of A[arm]){
+        if(D.dbl(o)){put(-2,vy<0?cy-2:cy,4,2,o[0],o[1]);cy+=vy*2}
+        else{put(-1,vy<0?cy-4:cy,2,4,vy<0?o[1]:o[0],vy<0?o[0]:o[1]);cy+=vy*4}
+      }
+      chips.push({arm,v:ev(arm),cx:0,cy:cy+vy*1.7,nc:!A[arm].length});
+    }
+  }
+  return{items,chips};
+}
+function endParts(){
+  const s=G.start,A=G.arms,last=a=>A[a][A[a].length-1],lab=o=>D.dbl(o)?`(${o[1]}+${o[1]})`:`${o[1]}`,dd=`(${s[0]}+${s[0]})`,P=[];
+  if(D.dbl(s)){if(!A.L.length&&!A.R.length)P.push(dd);else{P.push(A.L.length?lab(last('L')):dd);P.push(A.R.length?lab(last('R')):dd)}}
+  else{P.push(A.L.length?lab(last('L')):`${s[0]}`);P.push(A.R.length?lab(last('R')):`${s[1]}`)}
+  for(const a of['U','D'])if(A[a].length)P.push(lab(last(a)));
+  return P;
+}
 function boardLine(){
-  const A=G.arms,s=G.start,U=20;let h='';
+  const s=G.start,bd=$('board');
   if(!s){
     const tg=targets.includes('S');
-    h=`<div class="startrow${tg?' tgt':''}" ${tg?'data-to="S"':''}>${G.turn===0?(G.forced?'Start the game with your highest double':'Lead with any domino'):'Waiting for the first domino'}</div>`;
-  }else{
-    const es=D.ends(G),ev=a=>(es.find(e=>e.arm===a)||{}).v,open=a=>es.some(e=>e.arm===a);
-    const it=[];
-    it.push(ec('L',ev('L')));
-    A.L.slice().reverse().forEach(o=>it.push(D.dbl(o)?bt(o[1],o[0],'v',U):bt(o[1],o[0],'h',U)));
-    if(G.spinner){
-      let c='';
-      if(open('U'))c+=ec('U',ev('U'));
-      c+=A.U.slice().reverse().map(o=>D.dbl(o)?bt(o[1],o[0],'h',U):bt(o[1],o[0],'v',U)).join('');
-      c+=bt(s[0],s[1],'v',U);
-      c+=A.D.map(o=>D.dbl(o)?bt(o[0],o[1],'h',U):bt(o[0],o[1],'v',U)).join('');
-      if(open('D'))c+=ec('D',ev('D'));
-      it.push(`<span class="spc">${c}</span>`);
-    }else it.push(D.dbl(s)?bt(s[0],s[1],'v',U):bt(s[0],s[1],'h',U));
-    A.R.forEach(o=>it.push(D.dbl(o)?bt(o[0],o[1],'v',U):bt(o[0],o[1],'h',U)));
-    it.push(ec('R',ev('R')));
-    const n=it.length,grp=x=>`<span class="grp">${x}</span>`;
-    const L=n<=3?grp(it.join('')):grp(it[0]+it[1])+it.slice(2,n-2).join('')+grp(it[n-2]+it[n-1]);
-    h=`<div class="line">${L}</div>`;
-    if(OPT.coach&&G.spinner&&!(A.L.length&&A.R.length))h+='<div class="bone">The spinner opens up and down once both its sides are covered</div>';
-    if(G.mode==='fives')h+=`<div class="bone">Open ends add up to <b style="color:var(--ink)">&nbsp;${D.endSum(G)}</b></div>`;
+    bd.innerHTML=`<div class="startrow${tg?' tgt':''}" ${tg?'data-to="S"':''}>${G.turn===0?(G.forced?'Start the game with your highest double':'Lead with any domino'):'Waiting for the first domino'}</div>`;return;
   }
-  $('board').innerHTML=h;
+  let foot='';
+  if(G.mode==='fives'){const sum=D.endSum(G),P=endParts();foot=`<div class="bone">Open ends: ${P.join(' + ')} = <b style="color:var(--ink)">&nbsp;${sum}</b>${sum&&sum%5===0?'&nbsp;<span style="color:var(--gold)">(multiple of 5)</span>':''}</div>`}
+  if(OPT.coach&&G.spinner&&!(G.arms.L.length&&G.arms.R.length))foot+='<div class="bone">The spinner opens up and down once both its sides are covered</div>';
+  if(G.mode==='fives'&&G.spinner&&(G.arms.L.length&&G.arms.R.length)&&(!G.arms.U.length||!G.arms.D.length))foot+='<div class="bone">Dashed circles: open, but not counted until a domino is played there</div>';
+  bd.innerHTML=`<div class="stage" id="stg"></div>${foot}`;
+  const {items,chips}=layoutLine();
+  let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
+  for(const r of items){x0=Math.min(x0,r.x);y0=Math.min(y0,r.y);x1=Math.max(x1,r.x+r.w);y1=Math.max(y1,r.y+r.h)}
+  for(const c of chips){x0=Math.min(x0,c.cx-1.6);y0=Math.min(y0,c.cy-1.6);x1=Math.max(x1,c.cx+1.6);y1=Math.max(y1,c.cy+1.6)}
+  const W=bd.clientWidth-20,footH=[...bd.querySelectorAll('.bone')].reduce((h,e)=>h+e.offsetHeight+6,0),H=Math.max(120,bd.clientHeight-20-footH);
+  const sc=Math.min(W/(x1-x0),H/(y1-y0),12),ox=(W-(x1-x0)*sc)/2,oy=Math.max(0,(H-(y1-y0)*sc)/2);
+  const X=x=>ox+(x-x0)*sc,Y=y=>oy+(y-y0)*sc,cs=Math.max(30,3*sc);
+  let h='';
+  for(const r of items)h+=`<span class="bt${isNew([r.a,r.b])?' new':''}" style="position:absolute;left:${X(r.x).toFixed(1)}px;top:${Y(r.y).toFixed(1)}px">${dsvg(r.a,r.b,r.o,2*sc)}</span>`;
+  for(const c of chips){const tg=targets.includes(c.arm),z=tg?Math.max(cs,42):cs;h+=ec(c.arm,c.v,`position:absolute;left:${(X(c.cx)-z/2).toFixed(1)}px;top:${(Y(c.cy)-z/2).toFixed(1)}px;width:${z}px;height:${z}px;min-width:0;margin:0;padding:0`,c.nc)}
+  const st=$('stg');st.style.height=Math.max(H,(y1-y0)*sc)+'px';st.innerHTML=h;
 }
 function boardTrain(){
   let h=`<div class="startrow">Hub ${dsvg(G.engine,G.engine,'h',22)}</div>`;
