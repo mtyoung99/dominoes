@@ -674,7 +674,7 @@ function render(){
     else if(plays.length)you=G.mode==='train'&&G.pending!==null?'Cover the double':'Tap a raised domino';
     else if(L[0]&&L[0].k==='draw')you='No match: tap Draw';
     else if(L[0]&&L[0].k==='pass')you='No match: tap Pass';
-    m=(m?m+'.<br>':'')+`<span class="ytp">Your turn</span><em>${you}</em>`;
+    if(G.phase==='bid'||G.phase==='trump'||(sel&&targets.length>1))m=(m?m+'.<br>':'')+`<em>${you}</em>`;
   }
   $('msg').innerHTML=m;$('msg').hidden=!!C;
   const mine=G.turn===0&&G.phase!=='roundOver'&&G.phase!=='over';
@@ -685,7 +685,7 @@ function render(){
   const a=[];if(L.some(x=>x.k==='draw'))a.push('<button class="pill" data-a="draw">Draw</button>');if(L.some(x=>x.k==='pass'))a.push('<button class="pill alt" data-a="pass">Pass</button>');
   $('acts').innerHTML=a.join('');
   // hand
-  const h=G.hands[0],n=h.length,W=$('hand').clientWidth||360;
+  const h=G.hands[0],n=h.length,W=Math.max(200,($('game').clientWidth||380)-24);
   let html;
   {const rows=n<=9?1:n<=18?2:3,per=Math.ceil(Math.max(n,1)/rows),gap=5,maxH=innerHeight*.27;
    const px=Math.max(18,Math.min(46,Math.floor((W-(per-1)*gap)/per),Math.floor((maxH-(rows-1)*gap)/(rows*2))));
