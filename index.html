@@ -61,8 +61,9 @@ h1,h2{white-space:nowrap}
 
 <style>
 .gtop{display:flex;align-items:center;gap:8px}
-.gtop h2{font-size:22px;margin:0;flex:1;overflow:hidden;text-overflow:ellipsis}
-.gtop .sub{font-size:14px;color:var(--mute);white-space:nowrap}
+.gt{flex:1;display:flex;flex-direction:column;line-height:1.15;min-width:0}
+.gtop h2{font-size:22px;margin:0;overflow:hidden;text-overflow:ellipsis}
+.gtop .sub{font-size:13px;color:var(--mute);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .players{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px;flex:none}
 .pl{background:rgba(255,255,255,.1);border-radius:14px;padding:6px 7px;display:flex;flex-direction:column;line-height:1.2;border:2px solid transparent;min-width:0;overflow:hidden}
 .pl b,.pl span{overflow:hidden;text-overflow:ellipsis}
@@ -75,9 +76,9 @@ h1,h2{white-space:nowrap}
 .msg em{font-style:normal;color:var(--gold)}
 .ytp{display:inline-flex;align-items:center;height:30px;padding:0 14px;border-radius:15px;background:var(--gold);color:#3a2b00;font-weight:700;font-size:15px;margin-right:6px;vertical-align:middle;animation:ytp 1.6s ease-in-out infinite}
 @keyframes ytp{50%{box-shadow:0 0 0 6px rgba(242,204,91,.25)}}
-.toast{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);background:var(--gold);color:#3a2b00;font-size:26px;font-weight:700;padding:16px 34px;border-radius:40px;box-shadow:0 16px 40px -10px rgba(0,0,0,.6);pointer-events:none;z-index:50;white-space:nowrap}
+.toast{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);background:var(--gold);color:#3a2b00;font-size:17px;font-weight:700;padding:8px 18px;border-radius:22px;box-shadow:0 16px 40px -10px rgba(0,0,0,.6);pointer-events:none;z-index:50;white-space:nowrap}
 .toast[hidden]{display:none}
-.toast.go{animation:toast 1.5s ease forwards}
+.toast.go{animation:toast .9s ease forwards}
 @keyframes toast{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}25%{transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
 .pl.by{background:rgba(0,0,0,.18);justify-content:center}
 .pl.by .sc{font-size:20px}
@@ -93,7 +94,7 @@ h1,h2{white-space:nowrap}
 .ht.sel{transform:translateY(-12px);filter:drop-shadow(0 0 7px #fff)}
 </style>
 <section class="scr" id="game" hidden>
-<div class="gtop"><button class="iconb" id="gHome" aria-label="Back to games"><svg class="i" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><h2 id="gTitle">Draw</h2><span class="sub" id="gSub"></span>
+<div class="gtop"><button class="iconb" id="gHome" aria-label="Back to games"><svg class="i" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><div class="gt"><h2 id="gTitle">Draw</h2><span class="sub" id="gSub"></span></div>
 <button class="iconb" id="gSnd" aria-label="Mute sound"></button>
 <button class="iconb" id="gHelp" aria-label="How to play"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/></svg></button></div>
 <div class="players" id="players"></div>
@@ -144,7 +145,7 @@ h1,h2{white-space:nowrap}
 .trumps button.sug,.bids button.sug{outline:3px solid var(--red);outline-offset:1px}
 .line{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;row-gap:12px;padding:6px 0}
 .bt{display:inline-flex;margin:0 .5px;border-radius:6px}
-.bt.new{filter:drop-shadow(0 0 4px #ffe27a) drop-shadow(0 0 8px rgba(242,204,91,.9));animation:pop .35s ease-out}
+.bt.new{filter:drop-shadow(0 0 2px rgba(255,226,122,.9));animation:pop .35s ease-out}
 @keyframes pop{from{transform:scale(.6);opacity:.2}}
 .grp{display:inline-flex;align-items:center;flex-wrap:nowrap}
 .spc{display:inline-flex;flex-direction:column;align-items:center;margin:0 .5px}
@@ -258,10 +259,10 @@ h1,h2{white-space:nowrap}
 .tile span,.tile small{font-size:13px;color:var(--cmute)}
 .card{background:var(--card);color:var(--cink);border-radius:18px;padding:16px}
 .card h3{font-size:17px;margin:0 0 10px;font-weight:600}
-table.bt{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
-.bt th{font-size:13px;color:var(--cmute);font-weight:500;text-align:right;padding:4px 4px 8px}
-.bt td{padding:9px 4px;border-top:1px solid var(--cline);text-align:right;white-space:nowrap}
-.bt th:first-child,.bt td:first-child{text-align:left}
+table.btab{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+.btab th{font-size:13px;color:var(--cmute);font-weight:500;text-align:right;padding:4px 4px 8px}
+.btab td{padding:9px 4px;border-top:1px solid var(--cline);text-align:right;white-space:nowrap}
+.btab th:first-child,.btab td:first-child{text-align:left}
 .hist{list-style:none;margin:0;padding:0}
 .hist li{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid var(--cline)}
 .hist li:first-child{border-top:0}
@@ -665,7 +666,7 @@ function subLine(){
   return`Round ${G.round} · to ${G.target}`;
 }
 let targets=[],wasMine=false;
-function yourTurn(){const t=$('toast');t.hidden=false;t.classList.remove('go');void t.offsetWidth;t.classList.add('go');clearTimeout(t._h);t._h=setTimeout(()=>{t.hidden=true},1500);try{navigator.vibrate&&navigator.vibrate(35)}catch(e){}SND.turn()}
+function yourTurn(){const t=$('toast');t.hidden=false;t.classList.remove('go');void t.offsetWidth;t.classList.add('go');clearTimeout(t._h);t._h=setTimeout(()=>{t.hidden=true},900);try{navigator.vibrate&&navigator.vibrate(35)}catch(e){}SND.turn()}
 function myLegal(){return G.turn===0&&G.phase!=='over'&&G.phase!=='roundOver'?D.legal(G,0):[]}
 function render(){
   if(!G)return;
@@ -739,7 +740,7 @@ function loop(){
   if(G.phase==='over'){if(!G.recorded){record(G,D.winner(G)===0?'won':'lost');save();clearSave(G.mode)}return}
   if(G.phase==='roundOver'||G.turn===0)return;
   if(waiting())return;
-  const m=D.cpu(G);let d=m.k==='draw'?320:700;if(OPT.coach)d=m.k==='draw'?600:900;
+  const m=D.cpu(G);let d=m.k==='draw'?550:1100;if(G.last&&G.last.p===0)d+=400;if(OPT.coach)d=m.k==='draw'?650:1100;
   if(G.mode==='42'){if(G.phase!=='play')d=650;else if(!G.trick.length&&G.lastTrick&&G.last&&G.last.k==='play')d=1400}
   T=setTimeout(()=>{if(!G||view!=='game'||!$('tut').hidden||!$('help').hidden)return;const pp=G.turn;D.apply(G,m);noteTurn(pp,m);sound(m);G.n=(G.n||0)+1;save();loop()},d);
 }
@@ -912,7 +913,7 @@ function boardLine(){
   }
   let foot='';
   if(G.mode==='fives'){
-    if(OPT.sum!==false){const sum=D.endSum(G),P=endParts();foot=`<div class="bone sumrow"><span class="eq">Open ends: ${P.join(' + ')} = <b style="color:${sum&&sum%5===0?'var(--gold)':'var(--ink)'}">${sum}</b></span><button class="sumt" data-sum="0">Hide</button></div>`}
+    if(OPT.sum!==false){const sum=D.endSum(G),P=endParts();foot=`<div class="bone sumrow"><span class="eq">Total <b style="color:${sum&&sum%5===0?'var(--gold)':'var(--ink)'};font-size:16px">${sum}</b></span><button class="sumt" data-sum="0">Hide</button></div>`}
     else foot=`<div class="bone"><button class="sumt" data-sum="1">Show total</button></div>`;
   }
   if(OPT.coach&&G.spinner&&!(G.arms.L.length&&G.arms.R.length))foot+='<div class="bone">The spinner opens up and down once both its sides are covered</div>';
@@ -1174,7 +1175,7 @@ function renderStats(){
   const list=sorted(filt),st=calc(list);let h='';
   if(!list.length){$('statsBody').innerHTML=`<div class="card"><p class="emptyc">${filt==='all'?'No games yet.':'No '+MODES[filt].name+' games yet.'} Finish a game and your results will show up here.</p></div>`;return}
   h+=`<div class="tiles">${tile(st.won,'Won','of '+st.played+' played')}${tile(st.rate+'%','Win rate')}${tile(st.cur,'Win streak','Best '+st.bs)}${tile(st.bm==null?'–':st.bm,'Best margin',filt==='train'?'Pips under the next best':filt==='42'?'Marks':filt==='all'?'Any game':'Points')}${tile(st.avg==null?'–':fmt(st.avg),'Average game')}${tile(dur(st.total),'Time playing')}</div>`;
-  if(filt==='all')h+=`<div class="card"><h3>By game</h3><table class="bt"><thead><tr><th>Game</th><th>Played</th><th>Won</th><th>Win %</th></tr></thead><tbody>`+ME().map(([k,v])=>{const s=calc(sorted(k));return`<tr><td>${v.name}</td><td>${s.played}</td><td>${s.won}</td><td>${s.rate==null?'–':s.rate+'%'}</td></tr>`}).join('')+`</tbody></table></div>`;
+  if(filt==='all')h+=`<div class="card"><h3>By game</h3><table class="btab"><thead><tr><th>Game</th><th>Played</th><th>Won</th><th>Win %</th></tr></thead><tbody>`+ME().map(([k,v])=>{const s=calc(sorted(k));return`<tr><td>${v.name}</td><td>${s.played}</td><td>${s.won}</td><td>${s.rate==null?'–':s.rate+'%'}</td></tr>`}).join('')+`</tbody></table></div>`;
   const rows=list.slice().reverse();
   h+=`<div class="card"><h3>Recent games</h3><ul class="hist">`+rows.slice(0,showN).map(r=>`<li class="${r.status==='quit'?'q':''}"><div><b>${MODES[r.mode].name}${r.status==='won'?'<span class="tag">Won</span>':r.status==='lost'?'<span class="tag l">Lost</span>':''}</b><span>${when(r.at)} · ${r.mode==='42'?'4 players':plural(r.np,'player')}</span></div><div class="rt"><b>${r.status==='quit'?'Not finished':scoreTxt(r)}</b><span>${fmt(r.t)}</span></div></li>`).join('')+`</ul>${rows.length>showN?`<button class="more" id="moreBtn">Show more (${rows.length-showN} left)</button>`:''}</div>`;
   $('statsBody').innerHTML=h;
