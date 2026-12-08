@@ -159,7 +159,7 @@ h1,h2{white-space:nowrap}
 .stage .bt{margin:0}
 .sumrow{flex-wrap:wrap;row-gap:6px;text-align:center}
 .sumrow .eq{white-space:normal}
-.sumt{margin-left:10px;flex:none;height:32px;padding:0 12px;border-radius:16px;background:rgba(255,255,255,.14);color:var(--ink);font-size:13px;font-weight:600}
+.sumt{margin-right:12px;flex:none;height:32px;padding:0 12px;border-radius:16px;background:rgba(255,255,255,.14);color:var(--ink);font-size:13px;font-weight:600}
 .ec.nc{background:transparent;border:2px dashed rgba(245,240,226,.55);color:var(--mute)}
 .coach{flex:none;background:var(--card);color:var(--cink);border-radius:16px;padding:10px 12px;font-size:15px;line-height:1.4;max-height:34vh;overflow-y:auto;box-shadow:0 10px 24px -14px rgba(0,0,0,.6)}
 .coach[hidden]{display:none}
@@ -666,7 +666,10 @@ function subLine(){
   return`Round ${G.round} · to ${G.target}`;
 }
 let targets=[],wasMine=false;
-function yourTurn(){const t=$('toast');t.hidden=false;t.classList.remove('go');void t.offsetWidth;t.classList.add('go');clearTimeout(t._h);t._h=setTimeout(()=>{t.hidden=true},900);try{navigator.vibrate&&navigator.vibrate(35)}catch(e){}SND.turn()}
+const TQ=[];let tBusy=false;
+function showToast(txt){TQ.push(txt);if(!tBusy)nextToast()}
+function nextToast(){const t=$('toast');if(!TQ.length){tBusy=false;t.hidden=true;return}tBusy=true;t.textContent=TQ.shift();t.hidden=false;t.classList.remove('go');void t.offsetWidth;t.classList.add('go');clearTimeout(t._h);t._h=setTimeout(nextToast,950)}
+function yourTurn(){showToast('Your turn');try{navigator.vibrate&&navigator.vibrate(35)}catch(e){}SND.turn()}
 function myLegal(){return G.turn===0&&G.phase!=='over'&&G.phase!=='roundOver'?D.legal(G,0):[]}
 function render(){
   if(!G)return;
@@ -913,8 +916,8 @@ function boardLine(){
   }
   let foot='';
   if(G.mode==='fives'){
-    if(OPT.sum!==false){const sum=D.endSum(G),P=endParts();foot=`<div class="bone sumrow"><span class="eq">Total <b style="color:${sum&&sum%5===0?'var(--gold)':'var(--ink)'};font-size:16px">${sum}</b></span><button class="sumt" data-sum="0">Hide</button></div>`}
-    else foot=`<div class="bone"><button class="sumt" data-sum="1">Show total</button></div>`;
+    const sum=D.endSum(G),det=OPT.sum!==false;
+    foot=`<div class="bone sumrow"><button class="sumt" data-sum="${det?0:1}">${det?'Hide detail':'Show detail'}</button><span class="eq">Total <b style="color:${sum&&sum%5===0?'var(--gold)':'var(--ink)'};font-size:16px">${sum}</b></span></div>`;
   }
   if(OPT.coach&&G.spinner&&!(G.arms.L.length&&G.arms.R.length))foot+='<div class="bone">The spinner opens up and down once both its sides are covered</div>';
   bd.innerHTML=`<div class="stage" id="stg"></div>${foot}`;
@@ -1101,6 +1104,7 @@ const SND=(()=>{
 document.addEventListener('pointerdown',()=>SND.init(),true);
 function sound(m){
   try{
+    if(m.k==='play'&&G.last&&G.last.sc)showToast(G.last.p===0?`You score ${G.last.sc}`:`${NAMES[G.last.p]} scores ${G.last.sc}`);
     if(m.k==='play'){SND.clack();
       if(G.last&&G.last.sc)setTimeout(()=>SND.score(G.last.sc),160);
       if(G.mode==='42'&&!G.trick.length&&G.lastTrick)setTimeout(()=>G.lastTrick.w%2===0?SND.good():SND.meh(),260);
