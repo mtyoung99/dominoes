@@ -155,7 +155,9 @@ h1,h2{white-space:nowrap}
 .spc .ec{margin:5px 0}
 .stage{position:relative;width:100%}
 .stage .bt{margin:0}
-.sumt{margin-left:10px;height:32px;padding:0 12px;border-radius:16px;background:rgba(255,255,255,.14);color:var(--ink);font-size:13px;font-weight:600}
+.sumrow{flex-wrap:wrap;row-gap:6px;text-align:center}
+.sumrow .eq{white-space:normal}
+.sumt{margin-left:10px;flex:none;height:32px;padding:0 12px;border-radius:16px;background:rgba(255,255,255,.14);color:var(--ink);font-size:13px;font-weight:600}
 .ec.nc{background:transparent;border:2px dashed rgba(245,240,226,.55);color:var(--mute)}
 .coach{flex:none;background:var(--card);color:var(--cink);border-radius:16px;padding:10px 12px;font-size:15px;line-height:1.4;max-height:34vh;overflow-y:auto;box-shadow:0 10px 24px -14px rgba(0,0,0,.6)}
 .coach[hidden]{display:none}
@@ -905,7 +907,7 @@ function boardLine(){
   }
   let foot='';
   if(G.mode==='fives'){
-    if(OPT.sum!==false){const sum=D.endSum(G),P=endParts();foot=`<div class="bone">Open ends: ${P.join(' + ')} = <b style="color:var(--ink)">&nbsp;${sum}</b>${sum&&sum%5===0?'&nbsp;<span style="color:var(--gold)">(multiple of 5)</span>':''}<button class="sumt" data-sum="0">Hide</button></div>`}
+    if(OPT.sum!==false){const sum=D.endSum(G),P=endParts();foot=`<div class="bone sumrow"><span class="eq">Open ends: ${P.join(' + ')} = <b style="color:${sum&&sum%5===0?'var(--gold)':'var(--ink)'}">${sum}</b></span><button class="sumt" data-sum="0">Hide</button></div>`}
     else foot=`<div class="bone"><button class="sumt" data-sum="1">Show total</button></div>`;
   }
   if(OPT.coach&&G.spinner&&!(G.arms.L.length&&G.arms.R.length))foot+='<div class="bone">The spinner opens up and down once both its sides are covered</div>';
@@ -919,7 +921,8 @@ function boardLine(){
   const X=x=>ox+(x-x0)*sc,Y=y=>oy+(y-y0)*sc,cs=Math.max(30,3*sc);
   let h='';
   for(const r of items)h+=`<span class="bt${isNew([r.a,r.b])?' new':''}" style="position:absolute;left:${X(r.x).toFixed(1)}px;top:${Y(r.y).toFixed(1)}px">${dsvg(r.a,r.b,r.o,2*sc)}</span>`;
-  for(const c of chips){const tg=targets.includes(c.arm),z=tg?Math.max(cs,42):cs;h+=ec(c.arm,c.v,`position:absolute;left:${(X(c.cx)-z/2).toFixed(1)}px;top:${(Y(c.cy)-z/2).toFixed(1)}px;width:${z}px;height:${z}px;min-width:0;margin:0;padding:0`,c.nc)}
+  const hideNums=G.mode==='fives'&&OPT.sum===false;
+  for(const c of chips){const tg=targets.includes(c.arm),z=tg?Math.max(cs,42):cs;if(hideNums&&!tg)continue;h+=ec(c.arm,c.v,`position:absolute;left:${(X(c.cx)-z/2).toFixed(1)}px;top:${(Y(c.cy)-z/2).toFixed(1)}px;width:${z}px;height:${z}px;min-width:0;margin:0;padding:0`,c.nc)}
   const st=$('stg');st.style.height=Math.max(H,(y1-y0)*sc)+'px';st.innerHTML=h;
 }
 function boardTrain(){
