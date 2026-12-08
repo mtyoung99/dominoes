@@ -3,7 +3,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Dominoes</title>
-<meta name="claude:search" content="A dominoes game app for phones with four games against computer players: Draw dominoes, All Fives (Muggins) with a spinner, Texas 42 with bidding and trumps, and Mexican Train with double-twelve tiles. Players tap dominoes in their hand to play them on the open ends or trains. Ivory dominoes on a felt table, with tile styles, table colors and a results screen tracking wins and history.">
+<meta name="claude:search" content="A dominoes game app for phones with four games against computer players: Draw dominoes, All Fives (Muggins) with a spinner, Texas 42 with bidding and trumps, and Mexican Train with double-twelve tiles. Players tap dominoes in their hand to play them on the open ends or trains. Ivory dominoes on a felt table, with tile styles, table colors, sound effects and background music, and a results screen tracking wins and history.">
 <link rel="manifest" href="manifest.webmanifest">
 <meta name="theme-color" content="#1d6a4b" media="(prefers-color-scheme: light)">
 <meta name="theme-color" content="#0f3527" media="(prefers-color-scheme: dark)">
@@ -94,6 +94,7 @@ h1,h2{white-space:nowrap}
 </style>
 <section class="scr" id="game" hidden>
 <div class="gtop"><button class="iconb" id="gHome" aria-label="Back to games"><svg class="i" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><h2 id="gTitle">Draw</h2><span class="sub" id="gSub"></span>
+<button class="iconb" id="gSnd" aria-label="Mute sound"></button>
 <button class="iconb" id="gHelp" aria-label="How to play"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/></svg></button></div>
 <div class="players" id="players"></div>
 <div class="board" id="board"></div>
@@ -195,6 +196,7 @@ h1,h2{white-space:nowrap}
 .sty .pv{display:flex;gap:4px;padding:6px;border-radius:10px;background:var(--felt)}
 .tbl{display:flex;gap:10px;flex-wrap:wrap}
 .tbl button{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12.5px;color:var(--cmute);min-width:48px}
+.vol{display:flex;align-items:center;gap:12px;margin-top:12px;font-size:14px}.vol input{flex:1;accent-color:var(--red);height:32px}
 .tbl i{width:44px;height:44px;border-radius:50%;border:3px solid transparent}
 .tbl button[aria-pressed=true] i{border-color:var(--red)}
 .tbl button[aria-pressed=true]{color:var(--cink);font-weight:600}
@@ -234,10 +236,13 @@ h1,h2{white-space:nowrap}
 </div></div>
 <div class="modal" id="help" hidden><div class="sheet"><h2 id="hlTitle">How to play</h2><ul class="rules" id="hlRules"></ul><button class="big" id="hlClose">Got it</button></div></div>
 <div class="modal" id="style" hidden><div class="sheet" role="dialog" aria-label="Tile style">
-<h2>Tile style</h2><p>Applies to every game.</p>
+<h2>Style and sound</h2><p>Applies to every game.</p>
 <div class="lbl">Tiles</div><div class="stys" id="stys"></div>
 <div class="lbl">Show values as</div><div class="chipset" id="numMode"></div>
 <div class="lbl">Table</div><div class="tbl" id="tbls"></div>
+<div class="lbl">Sound effects</div><div class="chipset" id="sfxSet"></div>
+<div class="lbl">Background music</div><div class="chipset" id="musSet"></div>
+<div class="vol"><span>Music volume</span><input type="range" id="musVol" min="0" max="1" step="0.05" aria-label="Music volume"></div>
 <button class="big" id="styDone">Done</button>
 </div></div>
 
@@ -660,7 +665,7 @@ function subLine(){
   return`Round ${G.round} · to ${G.target}`;
 }
 let targets=[],wasMine=false;
-function yourTurn(){const t=$('toast');t.hidden=false;t.classList.remove('go');void t.offsetWidth;t.classList.add('go');clearTimeout(t._h);t._h=setTimeout(()=>{t.hidden=true},1500);try{navigator.vibrate&&navigator.vibrate(35)}catch(e){}}
+function yourTurn(){const t=$('toast');t.hidden=false;t.classList.remove('go');void t.offsetWidth;t.classList.add('go');clearTimeout(t._h);t._h=setTimeout(()=>{t.hidden=true},1500);try{navigator.vibrate&&navigator.vibrate(35)}catch(e){}SND.turn()}
 function myLegal(){return G.turn===0&&G.phase!=='over'&&G.phase!=='roundOver'?D.legal(G,0):[]}
 function render(){
   if(!G)return;
@@ -712,7 +717,7 @@ $('hand').addEventListener('click',e=>{
   if(!mv.length)return;
   const tos=[...new Set(mv.map(m=>String(m.to)))];
   if(tos.length===1||G.mode==='42'){human(mv[0]);return}
-  if(sel&&D.same(sel,t)){sel=null}else sel=t;render();
+  if(sel&&D.same(sel,t)){sel=null}else{sel=t;SND.tick()}render();
 });
 $('acts').addEventListener('click',e=>{const b=e.target.closest('button');if(b)human({k:b.dataset.a})});
 $('board').addEventListener('click',e=>{
@@ -723,7 +728,7 @@ $('board').addEventListener('click',e=>{
   const r=e.target.closest('[data-to]');if(r&&sel){const to=r.dataset.to,toV=to==='M'||isNaN(+to)?to:+to;const m=myLegal().find(m=>m.k==='play'&&D.same(m.t,sel)&&String(m.to)===String(toV));if(m)human(m)}
 });
 function noteTurn(p,m){if(m.k==='play'||m.k==='pass'){if(!G.lt||G.lt.length!==G.np)G.lt=Array(G.np).fill(null);G.lt[p]=m.k==='play'?((G.last&&G.last.sc)||0):0}}
-function human(m){if(!G||G.turn!==0)return;if(!D.legal(G,0).some(x=>JSON.stringify(x)===JSON.stringify(m)))return;sel=null;const pp=G.turn;D.apply(G,m);noteTurn(pp,m);G.moves++;G.n=(G.n||0)+1;G.ack=G.n;save();loop()}
+function human(m){if(!G||G.turn!==0)return;if(!D.legal(G,0).some(x=>JSON.stringify(x)===JSON.stringify(m)))return;sel=null;const pp=G.turn;D.apply(G,m);noteTurn(pp,m);sound(m);G.moves++;G.n=(G.n||0)+1;G.ack=G.n;save();loop()}
 function nextOrRestart(k){
   if(k==='next'){D.nextRound(G);G.lt=null;sel=null;save();loop()}
   else if(k==='again'){const o=SU&&mode===G.mode?SU:MODES[G.mode].def;G=D.newMatch(G.mode,Object.assign({},MODES[G.mode].def,(()=>{try{return JSON.parse(localStorage.getItem('dom-setup-'+G.mode))||{}}catch(e){return{}}})()));G.id=gid();G.t=0;G.moves=0;save();loop()}
@@ -736,7 +741,7 @@ function loop(){
   if(waiting())return;
   const m=D.cpu(G);let d=m.k==='draw'?320:700;if(OPT.coach)d=m.k==='draw'?600:900;
   if(G.mode==='42'){if(G.phase!=='play')d=650;else if(!G.trick.length&&G.lastTrick&&G.last&&G.last.k==='play')d=1400}
-  T=setTimeout(()=>{if(!G||view!=='game'||!$('tut').hidden||!$('help').hidden)return;const pp=G.turn;D.apply(G,m);noteTurn(pp,m);G.n=(G.n||0)+1;save();loop()},d);
+  T=setTimeout(()=>{if(!G||view!=='game'||!$('tut').hidden||!$('help').hidden)return;const pp=G.turn;D.apply(G,m);noteTurn(pp,m);sound(m);G.n=(G.n||0)+1;save();loop()},d);
 }
 
 /* ---------- coach ---------- */
@@ -1032,17 +1037,101 @@ $('tNext').addEventListener('click',()=>{if(ti<TUT[tm].length-1){ti++;drawTut()}
 $('tRules').addEventListener('click',()=>{$('tut').hidden=true;try{localStorage.setItem('dom-tut-'+tm,'1')}catch(e){}openRules(tm)});
 $('suTut').addEventListener('click',()=>{$('setup').hidden=true;openTut(mode)});
 
+/* ---------- sound: everything is synthesized with Web Audio, no files ---------- */
+const SND=(()=>{
+  let ac=null,master,sfx,mus,noiseBuf,timer=null,nextT=0,step=0;
+  const m2f=m=>440*Math.pow(2,(m-69)/12);
+  const fxOn=()=>ac&&!OPT.mute&&OPT.sfx!==false;
+  function init(){
+    if(ac){if(ac.state==='suspended'&&!document.hidden)ac.resume().catch(()=>{});return}
+    const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+    try{ac=new AC()}catch(e){return}
+    master=ac.createGain();master.gain.value=.9;const lim=ac.createDynamicsCompressor();lim.threshold.value=-10;lim.ratio.value=12;lim.attack.value=.003;lim.release.value=.2;master.connect(lim);lim.connect(ac.destination);
+    sfx=ac.createGain();sfx.gain.value=.8;sfx.connect(master);
+    const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=3200;lp.connect(master);
+    mus=ac.createGain();mus.gain.value=0;mus.connect(lp);
+    noiseBuf=ac.createBuffer(1,ac.sampleRate,ac.sampleRate);const d=noiseBuf.getChannelData(0);for(let i=0;i<d.length;i++)d[i]=Math.random()*2-1;
+    music();
+  }
+  function tone(f,t,dur,type,vol,dest,att=.005,f2){
+    const o=ac.createOscillator(),g=ac.createGain();o.type=type;o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+dur);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+att);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+    o.connect(g);g.connect(dest||sfx);o.start(t);o.stop(t+dur+.05);
+  }
+  function noise(t,dur,f,q,vol,dest,type='bandpass',f2){
+    const n=ac.createBufferSource(),bq=ac.createBiquadFilter(),g=ac.createGain();n.buffer=noiseBuf;bq.type=type;bq.frequency.setValueAtTime(f,t);if(f2)bq.frequency.exponentialRampToValueAtTime(f2,t+dur);bq.Q.value=q;
+    g.gain.setValueAtTime(vol,t);g.gain.exponentialRampToValueAtTime(.0001,t+dur);n.connect(bq);bq.connect(g);g.connect(dest||sfx);n.start(t,Math.random()*.5);n.stop(t+dur+.02);
+  }
+  const bell=(f,t,v=.22)=>{tone(f,t,.9,'sine',v,sfx,.004);tone(f*2.01,t,.35,'sine',v*.25,sfx,.004)};
+  const PENT=[523.25,587.33,659.25,783.99,880,1046.5,1174.66];
+  const api={
+    init,
+    clack(){if(!fxOn())return;const t=ac.currentTime;noise(t,.045,2300+Math.random()*700,1.4,.55);noise(t+.012,.03,4300,2,.22);tone(150+Math.random()*40,t,.09,'sine',.4)},
+    draw(){if(!fxOn())return;const t=ac.currentTime;noise(t,.2,700,1.2,.28,sfx,'bandpass',2600)},
+    pass(){if(!fxOn())return;const t=ac.currentTime;tone(330,t,.22,'triangle',.16,sfx,.01,220)},
+    tick(){if(!fxOn())return;tone(1250,ac.currentTime,.05,'sine',.08)},
+    turn(){if(!fxOn())return;const t=ac.currentTime;bell(659.25,t,.16);bell(880,t+.13,.16)},
+    score(n){if(!fxOn())return;const t=ac.currentTime,k=Math.max(2,Math.min(7,Math.round(n/5)+1));for(let i=0;i<k;i++)bell(PENT[i],t+i*.085,.2)},
+    good(){if(!fxOn())return;const t=ac.currentTime;[659.25,783.99,1046.5].forEach((f,i)=>bell(f,t+i*.07,.17))},
+    meh(){if(!fxOn())return;const t=ac.currentTime;tone(392,t,.3,'triangle',.12,sfx,.01);tone(329.63,t+.14,.4,'triangle',.12,sfx,.01)},
+    win(){if(!fxOn())return;const t=ac.currentTime;[523.25,659.25,783.99,1046.5].forEach((f,i)=>bell(f,t+i*.12,.22));[523.25,659.25,783.99].forEach(f=>tone(f,t+.55,1.4,'triangle',.08,sfx,.05))},
+    lose(){if(!fxOn())return;const t=ac.currentTime;[440,349.23,293.66].forEach((f,i)=>tone(f,t+i*.2,.6,'triangle',.13,sfx,.02))},
+    music
+  };
+  /* gentle lounge loop: Cmaj7 - Am7 - Dm7 - G7 at 72 bpm, walking bass, soft shaker, sparse random bells */
+  const PADS=[[52,55,59,60],[52,55,57,60],[53,57,60,62],[53,55,59,62]],BASS=[36,33,38,31],MEL=[72,74,76,79,81,84];
+  function stepAt(s,t,beat){
+    const bar=Math.floor(s/8)%4,pos=s%8;
+    if(pos===0){PADS[bar].forEach(n=>{tone(m2f(n),t,beat*4.2,'triangle',.045,mus,.7);tone(m2f(n+12),t,beat*3,'sine',.012,mus,.9)});tone(m2f(BASS[bar]),t,beat*1.8,'sine',.24,mus,.02)}
+    if(pos===4)tone(m2f(BASS[bar]+7),t,beat*1.6,'sine',.17,mus,.02);
+    if(pos===6&&Math.random()<.5)tone(m2f(BASS[bar]+(Math.random()<.5?12:10)),t,beat*.9,'sine',.12,mus,.02);
+    if(pos%2===1)noise(t,.05,7000,.8,.035,mus,'highpass');
+    if(pos%2===0&&Math.random()<.26){const n=MEL[(Math.random()*MEL.length)|0];tone(m2f(n),t,beat*2.5,'sine',.05,mus,.01);tone(m2f(n)*2,t,beat*.8,'sine',.012,mus,.01)}
+  }
+  function music(){
+    if(!ac)return;const want=!OPT.mute&&OPT.music!==false,t=ac.currentTime,vol=.55*(OPT.vol==null?.5:OPT.vol);
+    mus.gain.cancelScheduledValues(t);mus.gain.setValueAtTime(mus.gain.value,t);mus.gain.linearRampToValueAtTime(want?vol:0,t+.6);
+    if(want&&!timer){const beat=60/72;nextT=ac.currentTime+.1;timer=setInterval(()=>{if(!ac)return;while(nextT<ac.currentTime+.35){stepAt(step++,nextT,beat);nextT+=beat/2}},120)}
+    if(!want&&timer){clearInterval(timer);timer=null}
+  }
+  document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden)ac.suspend().catch(()=>{});else if(!OPT.mute)ac.resume().catch(()=>{})});
+  return api;
+})();
+document.addEventListener('pointerdown',()=>SND.init(),true);
+function sound(m){
+  try{
+    if(m.k==='play'){SND.clack();
+      if(G.last&&G.last.sc)setTimeout(()=>SND.score(G.last.sc),160);
+      if(G.mode==='42'&&!G.trick.length&&G.lastTrick)setTimeout(()=>G.lastTrick.w%2===0?SND.good():SND.meh(),260);
+    }else if(m.k==='draw')SND.draw();else if(m.k==='pass')SND.pass();else SND.tick();
+    if(G.phase==='roundOver'){const R=G.res,mine=G.mode==='42'?R.wt===0:G.mode==='train'?R.w===0:R.w===0;setTimeout(()=>mine?SND.good():SND.meh(),500)}
+    if(G.phase==='over')setTimeout(()=>D.winner(G)===0?SND.win():SND.lose(),500);
+  }catch(e){}
+}
+function setSnd(){
+  const on=!OPT.mute;$('gSnd').innerHTML=on?'<svg class="i" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>':'<svg class="i" viewBox="0 0 24 24"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="m16 9 6 6M22 9l-6 6"/></svg>';
+  $('gSnd').setAttribute('aria-label',on?'Mute sound':'Turn sound on');
+}
+
 /* ---------- style sheet ---------- */
 function drawStyle(){
   $('stys').innerHTML=Object.entries(TILES).map(([k,s])=>{const keep=OPT.tile;OPT.tile=k;const pv=[[6,6],[3,5],[9,12]].map(([a,b])=>dsvg(a,b,'v',18)).join('');OPT.tile=keep;return`<button class="sty" data-t="${k}" aria-pressed="${OPT.tile===k}"><span class="pv">${pv}</span>${s.name}</button>`}).join('');
   $('numMode').innerHTML=[['pips','Pips'],['hi','Numbers for 7+'],['nums','Numbers']].map(([k,n])=>`<button data-n="${k}" aria-pressed="${OPT.num===k}">${n}</button>`).join('');
   $('tbls').innerHTML=Object.entries(TABLES).map(([k,t])=>`<button data-tb="${k}" aria-pressed="${OPT.table===k}"><i style="background:radial-gradient(circle at 40% 35%,${t[1]},${t[3]})"></i>${t[0]}</button>`).join('');
+  $('sfxSet').innerHTML=[['1','On'],['0','Off']].map(([v,n])=>`<button data-sfx="${v}" aria-pressed="${(OPT.sfx!==false)===(v==='1')}">${n}</button>`).join('');
+  $('musSet').innerHTML=[['1','On'],['0','Off']].map(([v,n])=>`<button data-mus="${v}" aria-pressed="${(OPT.music!==false)===(v==='1')}">${n}</button>`).join('');
+  $('musVol').value=OPT.vol==null?.5:OPT.vol;
 }
 const saveStyle=()=>{try{localStorage.setItem('dom-style-v1',JSON.stringify(OPT))}catch(e){}applyStyle();drawStyle();if(view==='game')render();else drawHome()};
 $('stys').addEventListener('click',e=>{const b=e.target.closest('button');if(b){OPT.tile=b.dataset.t;SC={};saveStyle()}});
 $('numMode').addEventListener('click',e=>{const b=e.target.closest('button');if(b){OPT.num=b.dataset.n;SC={};saveStyle()}});
 $('tbls').addEventListener('click',e=>{const b=e.target.closest('button');if(b){OPT.table=b.dataset.tb;saveStyle()}});
 $('hStyle').addEventListener('click',()=>{drawStyle();$('style').hidden=false});
+const saveOpt=()=>{try{localStorage.setItem('dom-style-v1',JSON.stringify(OPT))}catch(e){}};
+$('sfxSet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;OPT.sfx=b.dataset.sfx==='1';if(OPT.sfx)OPT.mute=false;saveOpt();drawStyle();setSnd();SND.music();SND.tick()});
+$('musSet').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;OPT.music=b.dataset.mus==='1';if(OPT.music)OPT.mute=false;saveOpt();drawStyle();setSnd();SND.init();SND.music()});
+$('musVol').addEventListener('input',e=>{OPT.vol=+e.target.value;saveOpt();SND.music()});
+$('gSnd').addEventListener('click',()=>{OPT.mute=!OPT.mute;saveOpt();setSnd();SND.init();SND.music();if(!OPT.mute)SND.tick()});
 $('styDone').addEventListener('click',()=>{$('style').hidden=true});
 
 /* ---------- results ---------- */
@@ -1165,7 +1254,7 @@ async function pump(){
 })();
 
 /* ---------- start ---------- */
-applyStyle();drawHome();
+applyStyle();setSnd();drawHome();
 }
 </script>
 <script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(()=>{}))</script>
