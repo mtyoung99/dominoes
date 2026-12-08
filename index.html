@@ -687,8 +687,9 @@ function render(){
   // hand
   const h=G.hands[0],n=h.length,W=$('hand').clientWidth||360;
   let html;
-  if(n<=8){const px=Math.max(26,Math.min(46,Math.floor((W-(n-1)*6)/Math.max(n,1))));html=h.map((t,i)=>handTile(t,i,'v',px,plays)).join('')}
-  else{const rows=Math.ceil(n/5),per=Math.ceil(n/rows),px=Math.max(20,Math.min(30,Math.floor((W-(per-1)*6)/(2*per))));html=h.map((t,i)=>handTile(t,i,'h',px,plays)).join('')}
+  {const rows=n<=9?1:n<=18?2:3,per=Math.ceil(Math.max(n,1)/rows),gap=5,maxH=innerHeight*.27;
+   const px=Math.max(18,Math.min(46,Math.floor((W-(per-1)*gap)/per),Math.floor((maxH-(rows-1)*gap)/(rows*2))));
+   html=h.map((t,i)=>handTile(t,i,'v',px,plays)).join('');$('hand').style.gap=gap+'px';$('hand').style.maxWidth=(per*px+(per-1)*gap+2)+'px';$('hand').style.margin='0 auto'}
   $('hand').innerHTML=html||'<span class="empty">No tiles left</span>';
   drawBoard(L);
 }
