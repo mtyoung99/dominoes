@@ -63,8 +63,9 @@ h1,h2{white-space:nowrap}
 .gtop{display:flex;align-items:center;gap:8px}
 .gtop h2{font-size:22px;margin:0;flex:1;overflow:hidden;text-overflow:ellipsis}
 .gtop .sub{font-size:14px;color:var(--mute);white-space:nowrap}
-.players{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:none}
-.pl{flex:none;background:rgba(255,255,255,.1);border-radius:14px;padding:6px 10px;display:flex;flex-direction:column;line-height:1.2;border:2px solid transparent;min-width:76px}
+.players{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:5px;flex:none}
+.pl{background:rgba(255,255,255,.1);border-radius:14px;padding:6px 7px;display:flex;flex-direction:column;line-height:1.2;border:2px solid transparent;min-width:0;overflow:hidden}
+.pl b,.pl span{overflow:hidden;text-overflow:ellipsis}
 .pl.on{border-color:var(--gold);background:rgba(242,204,91,.16)}
 .pl b{font-size:14px;font-weight:600;white-space:nowrap}
 .pl span{font-size:13px;color:var(--mute);white-space:nowrap}
@@ -72,6 +73,15 @@ h1,h2{white-space:nowrap}
 .board{flex:1;min-height:0;overflow-y:auto;position:relative;border-radius:18px;background:rgba(0,0,0,.12);padding:10px}
 .msg{min-height:22px;font-size:15px;text-align:center;color:var(--ink);font-weight:500;flex:none}
 .msg em{font-style:normal;color:var(--gold)}
+.ytp{display:inline-flex;align-items:center;height:30px;padding:0 14px;border-radius:15px;background:var(--gold);color:#3a2b00;font-weight:700;font-size:15px;margin-right:6px;vertical-align:middle;animation:ytp 1.6s ease-in-out infinite}
+@keyframes ytp{50%{box-shadow:0 0 0 6px rgba(242,204,91,.25)}}
+.toast{position:fixed;left:50%;top:42%;transform:translate(-50%,-50%);background:var(--gold);color:#3a2b00;font-size:26px;font-weight:700;padding:16px 34px;border-radius:40px;box-shadow:0 16px 40px -10px rgba(0,0,0,.6);pointer-events:none;z-index:50;white-space:nowrap}
+.toast[hidden]{display:none}
+.toast.go{animation:toast 1.5s ease forwards}
+@keyframes toast{0%{opacity:0;transform:translate(-50%,-50%) scale(.6)}15%{opacity:1;transform:translate(-50%,-50%) scale(1.05)}25%{transform:translate(-50%,-50%) scale(1)}75%{opacity:1}100%{opacity:0;transform:translate(-50%,-50%) scale(1)}}
+.pl.by{background:rgba(0,0,0,.18);justify-content:center}
+.pl.by .sc{font-size:20px}
+.pl .byl{font-size:12px;color:var(--mute);line-height:1.15;overflow:visible;text-overflow:clip}
 .acts{display:flex;gap:8px;justify-content:center;flex:none}
 .acts:empty{display:none}
 .pill{height:46px;padding:0 22px;border-radius:23px;background:var(--red);color:#fff;font-weight:600;white-space:nowrap}
@@ -87,6 +97,7 @@ h1,h2{white-space:nowrap}
 <button class="iconb" id="gHelp" aria-label="How to play"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/></svg></button></div>
 <div class="players" id="players"></div>
 <div class="board" id="board"></div>
+<div class="toast" id="toast" hidden aria-hidden="true">Your turn</div>
 <div class="coach" id="coach" hidden aria-live="polite"></div>
 <div class="msg" id="msg" aria-live="polite"></div>
 <div class="acts" id="acts"></div>
@@ -611,7 +622,7 @@ $('suResume').addEventListener('click',()=>{G=loadSave(mode);$('setup').hidden=t
 
 /* ---------- game screen ---------- */
 function show(v){view=v;['home','game','stats'].forEach(s=>$(s).hidden=s!==v)}
-function enterGame(){sel=null;show('game');save();loop()}
+function enterGame(){sel=null;wasMine=false;show('game');save();loop()}
 $('gHome').addEventListener('click',()=>{clearTimeout(T);save();show('home');drawHome()});
 $('gHelp').addEventListener('click',()=>openTut(G.mode));
 function openRules(m){const M=MODES[m];$('hlTitle').textContent=M.name+' rules';$('hlRules').innerHTML=M.rules.map(r=>`<li>${esc(r)}</li>`).join('');$('help').hidden=false}
@@ -631,16 +642,19 @@ function lastMsg(){
 }
 function playersStrip(){
   if(G.mode==='42'){
+    $('players').style.gridTemplateColumns='';
     $('players').innerHTML=[['Us','You + Hank',0],['Them','Rosa + Mae',1]].map(([a,b,i])=>`<div class="pl"><b>${a}: ${b}</b><span>Marks <span class="sc">${G.marks[i]}</span> / ${G.target}${G.phase==='play'?` · ${G.pts[i]} pts`:''}</span></div>`).join('');return;
   }
-  $('players').innerHTML=G.hands.map((h,p)=>`<div class="pl${G.turn===p&&G.phase==='play'?' on':''}"><b>${NAMES[p]}</b><span><span class="sc">${G.scores[p]}</span>${G.mode==='train'?' pips':' pts'}</span><span>${plural(h.length,'tile')}</span></div>`).join('');
+  $('players').style.gridTemplateColumns=`repeat(${G.np},minmax(0,1fr)) auto`;
+  $('players').innerHTML=G.hands.map((h,p)=>`<div class="pl${G.turn===p&&G.phase==='play'?' on':''}"><b>${NAMES[p]}</b><span><span class="sc">${G.scores[p]}</span>${G.mode==='train'?' pips':' pts'}</span><span>${plural(h.length,'tile')}</span></div>`).join('')+`<div class="pl by" aria-label="${G.bone.length} dominoes left in the boneyard"><span class="sc">${G.bone.length}</span><span class="byl">boneyard</span></div>`;
 }
 function subLine(){
   if(G.mode==='42')return`Hand ${G.round}`;
   if(G.mode==='train')return`Round ${Math.min(G.ri+(G.phase==='play'?1:0),G.rounds)} of ${G.rounds}`;
   return`Round ${G.round} · to ${G.target}`;
 }
-let targets=[];
+let targets=[],wasMine=false;
+function yourTurn(){const t=$('toast');t.hidden=false;t.classList.remove('go');void t.offsetWidth;t.classList.add('go');clearTimeout(t._h);t._h=setTimeout(()=>{t.hidden=true},1500);try{navigator.vibrate&&navigator.vibrate(35)}catch(e){}}
 function myLegal(){return G.turn===0&&G.phase!=='over'&&G.phase!=='roundOver'?D.legal(G,0):[]}
 function render(){
   if(!G)return;
@@ -654,14 +668,16 @@ function render(){
   let m=lastMsg();
   if(G.turn===0&&G.phase!=='roundOver'&&G.phase!=='over'){
     let you='';
-    if(G.phase==='bid')you='Your bid';else if(G.phase==='trump')you='Name trumps';
-    else if(sel&&targets.length>1)you='Tap where to play it';
-    else if(plays.length)you=G.mode==='train'&&G.pending!==null?'Cover the double':'Your turn: tap a glowing domino';
-    else if(L[0]&&L[0].k==='draw')you='No match. Draw a domino';
-    else if(L[0]&&L[0].k==='pass')you='No match. You have to pass';
-    m=(m?m+'. ':'')+`<em>${you}</em>`;
+    if(G.phase==='bid')you='Make your bid';else if(G.phase==='trump')you='Name trumps';
+    else if(sel&&targets.length>1)you='Tap a gold circle to choose the end';
+    else if(plays.length)you=G.mode==='train'&&G.pending!==null?'Cover the double':'Tap a raised domino';
+    else if(L[0]&&L[0].k==='draw')you='No match: tap Draw';
+    else if(L[0]&&L[0].k==='pass')you='No match: tap Pass';
+    m=(m?m+'.<br>':'')+`<span class="ytp">Your turn</span><em>${you}</em>`;
   }
   $('msg').innerHTML=m;$('msg').hidden=!!C;
+  const mine=G.turn===0&&G.phase!=='roundOver'&&G.phase!=='over';
+  if(mine&&!wasMine)yourTurn();wasMine=mine;
   $('coach').hidden=!C;
   if(C)$('coach').innerHTML=`<div class="ch"><span>COACH</span><button data-coff>Turn off</button></div>${C.out.map(x=>`<p>${x}</p>`).join('')}${waiting()?'<div class="nx"><button data-cn>Next</button></div>':''}`;
   // actions
@@ -850,10 +866,9 @@ function boardLine(){
     const n=it.length,grp=x=>`<span class="grp">${x}</span>`;
     const L=n<=3?grp(it.join('')):grp(it[0]+it[1])+it.slice(2,n-2).join('')+grp(it[n-2]+it[n-1]);
     h=`<div class="line">${L}</div>`;
-    if(G.spinner&&!(A.L.length&&A.R.length))h+='<div class="bone">The spinner opens up and down once both its sides are covered</div>';
+    if(OPT.coach&&G.spinner&&!(A.L.length&&A.R.length))h+='<div class="bone">The spinner opens up and down once both its sides are covered</div>';
     if(G.mode==='fives')h+=`<div class="bone">Open ends add up to <b style="color:var(--ink)">&nbsp;${D.endSum(G)}</b></div>`;
   }
-  h+=`<div class="bone">Boneyard: ${plural(G.bone.length,'domino')}</div>`;
   $('board').innerHTML=h;
 }
 function boardTrain(){
@@ -863,7 +878,6 @@ function boardTrain(){
     h+=rowHTML(p,p===0?'Your train':NAMES[p],'',D.tEnd(G,p),chainTiles(G.trains[p]),extra);
   }
   h+=rowHTML('M','Mexican','train',D.tEnd(G,'M'),chainTiles(G.mex),(G.pending==='M'?'<span class="badge dbl">Cover double</span>':''));
-  h+=`<div class="bone">Boneyard: ${plural(G.bone.length,'domino')}</div>`;
   $('board').innerHTML=h;
 }
 function board42(L){
