@@ -1,0 +1,951 @@
+<!DOCTYPE html>
+<html lang="en"><head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Dominoes</title>
+<meta name="claude:search" content="A dominoes game app for phones with four games against computer players: Draw dominoes, All Fives (Muggins) with a spinner, Texas 42 with bidding and trumps, and Mexican Train with double-twelve tiles. Players tap dominoes in their hand to play them on the open ends or trains. Ivory dominoes on a felt table, with tile styles, table colors and a results screen tracking wins and history.">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#1d6a4b" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0f3527" media="(prefers-color-scheme: dark)">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: friendly game-night table, easy to read at a glance
+   IDEA: a domino table: felt, ivory bones, a boneyard, players around the table
+   PICTURE: the line of play / trick / trains in the middle, your hand at the bottom like a tile rack
+   COLOUR+TYPE: felt table colours (shared with Mahjong), ivory tiles with black pips, brass accents, red action buttons; Outfit
+   LAYOUT: portrait: header, players strip, board, message, actions, hand */
+:root{color-scheme:light dark;--felt:light-dark(#1d6a4b,#0f3527);--felt2:light-dark(#145238,#09241a);--ink:#f5f0e2;--mute:rgba(245,240,226,.74);--red:#d0402f;--gold:#f2cc5b;--card:light-dark(#fffaf0,#18221d);--cink:light-dark(#1f2a24,#ece7da);--cmute:light-dark(#66706a,#9aa59f);--cline:light-dark(#e6dcc6,#2c3832);--btn:light-dark(#efe6d2,#26322b);--sel:light-dark(#f8e3a1,#5a4a1c)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;color:var(--ink);background:radial-gradient(120% 80% at 50% 35%,var(--felt),var(--felt2));background-attachment:fixed;font:16px/1.4 Outfit,system-ui,sans-serif;overflow:hidden;overscroll-behavior:none;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer;touch-action:manipulation;padding:0}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+svg.i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.scr{position:fixed;inset:0;display:flex;flex-direction:column;max-width:760px;margin:0 auto;padding:max(12px,env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) max(12px,env(safe-area-inset-bottom)) max(10px,env(safe-area-inset-left));gap:8px}
+.scr[hidden]{display:none}
+.iconb{width:44px;height:44px;border-radius:50%;background:rgba(255,255,255,.12);display:grid;place-items:center;flex:none}
+h1,h2{white-space:nowrap}
+.dom{display:block;flex:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head><body>
+
+<style>
+#home{overflow-y:auto;gap:14px}
+.htop{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.htop h1{font-size:34px;line-height:1.05;margin:0;letter-spacing:-.4px}
+.hacts{display:flex;gap:8px}
+.hero{display:flex;justify-content:center;gap:6px;padding:6px 0 2px}
+.games{display:grid;gap:10px}
+.gcard{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:14px;text-align:left;background:var(--card);color:var(--cink);border-radius:20px;padding:14px 14px 14px 12px;box-shadow:0 10px 24px -16px rgba(0,0,0,.6)}
+.gcard b{font-size:19px;display:block;line-height:1.15}
+.gcard span{font-size:14px;color:var(--cmute);display:block;margin-top:2px}
+.gcard .res{background:var(--red);color:#fff;font-size:13px;font-weight:600;padding:5px 10px;border-radius:12px;white-space:nowrap}
+.gicon{width:54px;height:54px;border-radius:14px;background:var(--felt);display:grid;place-items:center}
+.hnote{font-size:13px;color:var(--mute);text-align:center;margin:0}
+</style>
+<section class="scr" id="home">
+<div class="htop"><h1>Dominoes</h1><div class="hacts">
+<button class="iconb" id="hStats" aria-label="Your results"><svg class="i" viewBox="0 0 24 24"><path d="M3 20h18"/><path d="M6 16v-5"/><path d="M11 16V6"/><path d="M16 16v-8"/><path d="M21 16v-3"/></svg></button>
+<button class="iconb" id="hStyle" aria-label="Tile style"><svg class="i" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M7 12h10"/><circle cx="12" cy="7" r=".6"/><circle cx="12" cy="17" r=".6"/></svg></button>
+</div></div>
+<div class="hero" id="hero" aria-hidden="true"></div>
+<div class="games" id="games"></div>
+<p class="hnote">Every game is against computer players. Games save as you go.</p>
+</section>
+
+<style>
+.gtop{display:flex;align-items:center;gap:8px}
+.gtop h2{font-size:22px;margin:0;flex:1;overflow:hidden;text-overflow:ellipsis}
+.gtop .sub{font-size:14px;color:var(--mute);white-space:nowrap}
+.players{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;flex:none}
+.pl{flex:none;background:rgba(255,255,255,.1);border-radius:14px;padding:6px 10px;display:flex;flex-direction:column;line-height:1.2;border:2px solid transparent;min-width:76px}
+.pl.on{border-color:var(--gold);background:rgba(242,204,91,.16)}
+.pl b{font-size:14px;font-weight:600;white-space:nowrap}
+.pl span{font-size:13px;color:var(--mute);white-space:nowrap}
+.pl .sc{font-size:17px;font-weight:700;color:var(--ink);font-variant-numeric:tabular-nums}
+.board{flex:1;min-height:0;overflow-y:auto;position:relative;border-radius:18px;background:rgba(0,0,0,.12);padding:10px}
+.msg{min-height:22px;font-size:15px;text-align:center;color:var(--ink);font-weight:500;flex:none}
+.msg em{font-style:normal;color:var(--gold)}
+.acts{display:flex;gap:8px;justify-content:center;flex:none}
+.acts:empty{display:none}
+.pill{height:46px;padding:0 22px;border-radius:23px;background:var(--red);color:#fff;font-weight:600;white-space:nowrap}
+.pill.alt{background:var(--btn);color:var(--cink)}
+.hand{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;align-items:flex-end;flex:none;min-height:60px;padding:2px 0}
+.ht{transition:transform .15s,opacity .15s;border-radius:8px}
+.ht.ok{transform:translateY(-6px);filter:drop-shadow(0 0 5px rgba(242,204,91,.9))}
+.ht.no{opacity:.5}
+.ht.sel{transform:translateY(-12px);filter:drop-shadow(0 0 7px #fff)}
+</style>
+<section class="scr" id="game" hidden>
+<div class="gtop"><button class="iconb" id="gHome" aria-label="Back to games"><svg class="i" viewBox="0 0 24 24"><path d="m15 18-6-6 6-6"/></svg></button><h2 id="gTitle">Draw</h2><span class="sub" id="gSub"></span>
+<button class="iconb" id="gHelp" aria-label="How to play"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/></svg></button></div>
+<div class="players" id="players"></div>
+<div class="board" id="board"></div>
+<div class="msg" id="msg" aria-live="polite"></div>
+<div class="acts" id="acts"></div>
+<div class="hand" id="hand"></div>
+</section>
+
+<style>
+/* line & train board */
+.row{display:grid;grid-template-columns:76px 1fr;gap:8px;align-items:center;padding:8px;border-radius:14px;margin-bottom:6px;background:rgba(255,255,255,.06);border:2px solid transparent}
+.row.tgt{border-color:var(--gold);background:rgba(242,204,91,.18);cursor:pointer;animation:pulse 1.2s ease-in-out infinite}
+@keyframes pulse{50%{background:rgba(242,204,91,.3)}}
+.rl{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute);line-height:1.15}
+.rl b{color:var(--ink);font-size:14px;font-weight:600}
+.endv{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:24px;border-radius:12px;background:var(--ink);color:#1b2a22;font-weight:700;font-size:14px;padding:0 7px;align-self:flex-start}
+.chips{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
+.badge{font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:9px;background:var(--gold);color:#3a2b00;align-self:flex-start;white-space:nowrap}
+.badge.dbl{background:var(--red);color:#fff}
+.startrow{display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 0 10px;color:var(--mute);font-size:14px}
+.startrow.tgt{border-radius:14px;outline:2px solid var(--gold);background:rgba(242,204,91,.18);cursor:pointer}
+.empty{color:var(--mute);font-size:13px}
+.bone{display:flex;align-items:center;justify-content:center;gap:6px;color:var(--mute);font-size:13px;margin-top:6px}
+/* 42 table */
+.t42{display:grid;grid-template-columns:1fr auto 1fr;grid-template-rows:auto 1fr auto;gap:6px;height:100%;min-height:300px;align-items:center;justify-items:center}
+.seat{font-size:13px;color:var(--mute);text-align:center;line-height:1.2}
+.seat b{display:block;color:var(--ink);font-size:14px}
+.seat.on b{color:var(--gold)}
+.trick{position:relative;width:200px;height:200px}
+.trick .slot{position:absolute;display:grid;place-items:center}
+.trick .s0{left:50%;bottom:0;transform:translateX(-50%)}.trick .s2{left:50%;top:0;transform:translateX(-50%)}
+.trick .s1{left:0;top:50%;transform:translateY(-50%)}.trick .s3{right:0;top:50%;transform:translateY(-50%)}
+.trick.done{opacity:.6}
+.info42{grid-column:1/-1;display:flex;gap:10px;flex-wrap:wrap;justify-content:center;font-size:14px;color:var(--mute)}
+.info42 b{color:var(--ink)}
+.panel{background:var(--card);color:var(--cink);border-radius:18px;padding:16px;text-align:center;box-shadow:0 14px 30px -14px rgba(0,0,0,.6)}
+.panel h3{margin:0 0 6px;font-size:22px}
+.panel p{margin:4px 0;color:var(--cmute)}
+.panel .row2{display:flex;gap:8px;justify-content:center;margin-top:12px;flex-wrap:wrap}
+.bids{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin-top:10px}
+.bids button{height:44px;border-radius:12px;background:var(--btn);font-weight:600}
+.bids button.pass{grid-column:span 2;background:var(--cline)}
+.trumps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
+.trumps button{height:46px;border-radius:12px;background:var(--btn);font-weight:600;font-size:14px}
+.trumps button.sug{outline:2px solid var(--red)}
+.overlay{position:absolute;inset:0;display:grid;place-items:center;padding:12px;background:rgba(0,0,0,.25);border-radius:18px;z-index:5}
+.sbt{width:100%;border-collapse:collapse;margin-top:8px;font-size:15px;font-variant-numeric:tabular-nums}
+.sbt td{padding:5px 4px;border-top:1px solid var(--cline);text-align:right}.sbt td:first-child{text-align:left}
+.sbt tr.me td{font-weight:700}
+</style>
+
+<style>
+.modal{position:fixed;inset:0;display:grid;place-items:center;background:rgba(5,15,10,.55);padding:20px;z-index:100}
+.modal[hidden]{display:none}
+.sheet{background:var(--card);color:var(--cink);border-radius:22px;padding:22px 18px 14px;width:min(100%,400px);max-height:100%;overflow-y:auto;box-shadow:0 20px 50px -20px rgba(0,0,0,.6)}
+.sheet h2{font-size:26px;line-height:1.1;margin:0 0 4px;text-align:center;white-space:normal}
+.sheet>p{margin:0;color:var(--cmute);text-align:center}
+.lbl{font-size:14px;font-weight:600;margin:16px 0 6px}
+.chipset{display:flex;gap:6px;flex-wrap:wrap}
+.chipset button{height:42px;padding:0 16px;border-radius:21px;background:var(--btn);font-weight:500;font-size:15px}
+.chipset button[aria-pressed=true]{background:var(--red);color:#fff}
+.rules{font-size:14px;color:var(--cmute);margin:14px 0 0;padding-left:18px}
+.rules li{margin:3px 0}
+.big{width:100%;height:52px;border-radius:14px;background:var(--red);color:#fff;font-weight:600;font-size:17px;margin-top:16px}
+.ghost{height:44px;width:100%;color:var(--cmute);font-size:15px;margin-top:4px}
+.stys{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.sty{border-radius:14px;background:var(--btn);padding:10px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;border:2px solid transparent;font-weight:600;font-size:14px}
+.sty[aria-pressed=true]{border-color:var(--red);background:var(--sel)}
+.sty .pv{display:flex;gap:4px;padding:6px;border-radius:10px;background:var(--felt)}
+.tbl{display:flex;gap:10px;flex-wrap:wrap}
+.tbl button{display:flex;flex-direction:column;align-items:center;gap:4px;font-size:12.5px;color:var(--cmute);min-width:48px}
+.tbl i{width:44px;height:44px;border-radius:50%;border:3px solid transparent}
+.tbl button[aria-pressed=true] i{border-color:var(--red)}
+.tbl button[aria-pressed=true]{color:var(--cink);font-weight:600}
+</style>
+<div class="modal" id="setup" hidden><div class="sheet" role="dialog" aria-labelledby="suTitle">
+<h2 id="suTitle">Draw</h2><p id="suSub"></p>
+<div id="suOpts"></div>
+<ul class="rules" id="suRules"></ul>
+<button class="big" id="suStart">Start game</button>
+<button class="ghost" id="suTut">Quick tutorial</button>
+<button class="ghost" id="suResume">Resume saved game</button>
+<button class="ghost" id="suCancel">Cancel</button>
+</div></div>
+<style>
+.tut{display:flex;flex-direction:column;gap:10px}
+.tart{min-height:170px;border-radius:16px;background:var(--felt);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;padding:14px 8px;color:var(--ink);font-size:13px;text-align:center}
+.tart .tr{display:flex;gap:5px;align-items:center;justify-content:center;flex-wrap:wrap}
+.tart .hl{filter:drop-shadow(0 0 6px rgba(242,204,91,.95));transform:translateY(-4px)}
+.tart .chipv{display:inline-flex;align-items:center;justify-content:center;min-width:26px;height:22px;border-radius:11px;background:var(--ink);color:#1b2a22;font-weight:700;font-size:13px;padding:0 6px}
+.tart .gold{color:var(--gold);font-weight:700}
+.tart .lab{font-size:12px;color:var(--mute)}
+.tart .x{display:grid;grid-template-columns:auto auto auto;gap:4px;align-items:center;justify-items:center}
+.tut h3{margin:0;font-size:20px;text-align:center}
+.tut .tx{margin:0;color:var(--cmute);font-size:15px;text-align:center;min-height:66px}
+.dots{display:flex;gap:6px;justify-content:center}.dots i{width:8px;height:8px;border-radius:50%;background:var(--cline)}.dots i.on{background:var(--red)}
+.tnav{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.tnav button{height:48px;border-radius:14px;font-weight:600}
+.tnav .b1{background:var(--btn)}.tnav .b2{background:var(--red);color:#fff}
+</style>
+<div class="modal" id="tut" hidden><div class="sheet tut" role="dialog" aria-labelledby="tTitle">
+<p id="tMode" style="margin:0;text-align:center;color:var(--cmute);font-size:13px;font-weight:600">TUTORIAL</p>
+<div class="tart" id="tArt"></div>
+<h3 id="tTitle"></h3><p class="tx" id="tText"></p>
+<div class="dots" id="tDots"></div>
+<div class="tnav"><button class="b1" id="tBack">Back</button><button class="b2" id="tNext">Next</button></div>
+<button class="ghost" id="tRules">See all the rules</button>
+</div></div>
+<div class="modal" id="help" hidden><div class="sheet"><h2 id="hlTitle">How to play</h2><ul class="rules" id="hlRules"></ul><button class="big" id="hlClose">Got it</button></div></div>
+<div class="modal" id="style" hidden><div class="sheet" role="dialog" aria-label="Tile style">
+<h2>Tile style</h2><p>Applies to every game.</p>
+<div class="lbl">Tiles</div><div class="stys" id="stys"></div>
+<div class="lbl">Show values as</div><div class="chipset" id="numMode"></div>
+<div class="lbl">Table</div><div class="tbl" id="tbls"></div>
+<button class="big" id="styDone">Done</button>
+</div></div>
+
+<style>
+#stats{overflow-y:auto;gap:14px}
+.tabs{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;padding:2px;flex:none}
+.tabs button{flex:none;height:40px;padding:0 16px;border-radius:20px;background:rgba(255,255,255,.12);font-weight:500;font-size:15px}
+.tabs button.on{background:var(--ink);color:#1b2a22}
+#statsBody{display:flex;flex-direction:column;gap:12px}
+.tiles{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.tile{background:var(--card);color:var(--cink);border-radius:16px;padding:12px 10px;display:flex;flex-direction:column;gap:2px}
+.tile b{font-size:clamp(20px,6vw,26px);line-height:1.1;font-weight:600;font-variant-numeric:tabular-nums;white-space:nowrap}
+.tile span,.tile small{font-size:13px;color:var(--cmute)}
+.card{background:var(--card);color:var(--cink);border-radius:18px;padding:16px}
+.card h3{font-size:17px;margin:0 0 10px;font-weight:600}
+table.bt{width:100%;border-collapse:collapse;font-size:15px;font-variant-numeric:tabular-nums}
+.bt th{font-size:13px;color:var(--cmute);font-weight:500;text-align:right;padding:4px 4px 8px}
+.bt td{padding:9px 4px;border-top:1px solid var(--cline);text-align:right;white-space:nowrap}
+.bt th:first-child,.bt td:first-child{text-align:left}
+.hist{list-style:none;margin:0;padding:0}
+.hist li{display:flex;justify-content:space-between;gap:10px;padding:11px 0;border-top:1px solid var(--cline)}
+.hist li:first-child{border-top:0}
+.hist div{display:flex;flex-direction:column;gap:1px}
+.hist .rt{text-align:right;align-items:flex-end}
+.hist b{font-weight:600;font-variant-numeric:tabular-nums}
+.hist span{font-size:13px;color:var(--cmute)}
+.hist li.q b{color:var(--cmute);font-weight:500}
+.tag{display:inline-block;font-size:12px;font-weight:600;padding:1px 7px;border-radius:9px;margin-left:6px;background:var(--sel);color:var(--cink);vertical-align:1px}
+.tag.l{background:var(--cline)}
+.more,.lnk{height:44px;width:100%;border-radius:12px;background:var(--btn);color:var(--cink);font-weight:500;margin-top:8px}
+.emptyc{color:var(--cmute);text-align:center;padding:18px 6px;margin:0}
+.foot{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.foot .lnk{margin:0}
+.lnk.warn{color:var(--red)}
+.sync{font-size:13px;color:var(--mute);text-align:center;margin:0}
+textarea.csv{width:100%;height:120px;font:13px/1.4 ui-monospace,monospace;border-radius:10px;border:1px solid var(--cline);background:var(--card);color:var(--cink);padding:8px}
+.imp{display:flex;flex-direction:column;gap:8px}.imp p{margin:0;font-size:14px;color:var(--mute)}
+</style>
+<section class="scr" id="stats" hidden role="dialog" aria-label="Your results">
+<div class="htop"><h1 style="font-size:30px">Your results</h1><button class="iconb" id="closeStats" aria-label="Back"><svg class="i" viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12"/></svg></button></div>
+<div class="tabs" id="tabs"></div>
+<div id="statsBody"></div>
+<div class="foot"><button class="lnk" id="copyBtn">Copy CSV</button><button class="lnk" id="impBtn">Import</button><button class="lnk warn" id="resetBtn">Clear</button></div>
+<div id="csvBox"></div>
+<p class="sync" id="sync">Results are saved on this device.</p>
+</section>
+
+<script>
+/* ===== Dominoes rules engine: Draw, All Fives, Texas 42, Mexican Train ===== */
+const D=(()=>{
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=(Math.random()*(i+1))|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const set=max=>{const s=[];for(let i=0;i<=max;i++)for(let j=i;j<=max;j++)s.push([i,j]);return s};
+const pip=t=>t[0]+t[1],dbl=t=>t[0]===t[1],same=(x,y)=>x[0]===y[0]&&x[1]===y[1],has=(t,v)=>t[0]===v||t[1]===v;
+const hp=h=>h.reduce((s,t)=>s+pip(t),0);
+const rm=(h,t)=>{const i=h.findIndex(x=>same(x,t));if(i<0)throw new Error('tile not in hand');h.splice(i,1)};
+const byPip=(a,b)=>(a[0]-b[0])||(a[1]-b[1]);
+const orient=(t,v)=>t[0]===v?[t[0],t[1]]:[t[1],t[0]];
+
+/* ---------- Draw & All Fives (line games) ---------- */
+function lineRound(G){
+  const s=shuf(set(6)),hs=G.np===2?7:5;
+  G.hands=[];for(let p=0;p<G.np;p++)G.hands.push(s.splice(0,hs).sort(byPip));
+  G.bone=s;G.start=null;G.arms={L:[],R:[],U:[],D:[]};G.spinner=false;G.passes=0;G.phase='play';G.round++;G.res=null;G.last=null;G.forced=null;
+  if(G.lastWinner>=0)G.turn=G.lastWinner;
+  else{
+    let found=false;
+    for(let v=6;v>=0&&!found;v--)for(let p=0;p<G.np;p++)if(G.hands[p].some(t=>t[0]===v&&t[1]===v)){G.turn=p;G.forced=[v,v];found=true;break}
+    if(!found){let best=-1;G.hands.forEach((h,p)=>h.forEach(t=>{if(pip(t)>best){best=pip(t);G.turn=p;G.forced=t}}))}
+  }
+}
+function ends(G){
+  if(!G.start)return[];const s=G.start,A=G.arms,ev=(a,b)=>A[a].length?A[a][A[a].length-1][1]:b;
+  const o=[{arm:'L',v:ev('L',s[0])},{arm:'R',v:ev('R',s[1])}];
+  if(G.spinner&&A.L.length&&A.R.length)o.push({arm:'U',v:ev('U',s[0])},{arm:'D',v:ev('D',s[0])});
+  return o;
+}
+function endSum(G){
+  const s=G.start;if(!s)return 0;
+  const A=G.arms,last=a=>A[a][A[a].length-1],val=o=>dbl(o)?2*o[1]:o[1];let sum=0;
+  const Lh=A.L.length,Rh=A.R.length;
+  if(dbl(s)){if(!Lh&&!Rh)sum=2*s[0];else sum=(Lh?val(last('L')):2*s[0])+(Rh?val(last('R')):2*s[0])}
+  else sum=(Lh?val(last('L')):s[0])+(Rh?val(last('R')):s[1]);
+  for(const a of['U','D'])if(A[a].length)sum+=val(last(a));
+  return sum;
+}
+function lineLegal(G,p){
+  const h=G.hands[p];
+  if(!G.start)return G.forced?[{k:'play',t:G.forced,to:'S'}]:h.map(t=>({k:'play',t,to:'S'}));
+  const mv=[],es=ends(G);
+  for(const t of h)for(const e of es)if(has(t,e.v))mv.push({k:'play',t,to:e.arm});
+  if(mv.length)return mv;
+  return G.bone.length?[{k:'draw'}]:[{k:'pass'}];
+}
+function linePlace(G,t,to){
+  if(to==='S'){G.start=t[0]<=t[1]?[t[0],t[1]]:[t[1],t[0]];G.spinner=G.mode==='fives'&&dbl(t);G.forced=null;return}
+  const e=ends(G).find(e=>e.arm===to);G.arms[to].push(orient(t,e.v));
+}
+function lineApply(G,m){
+  const p=G.turn;
+  if(m.k==='draw'){const t=G.bone.pop();G.hands[p].push(t);G.hands[p].sort(byPip);G.last={p,k:'draw'};return}
+  if(m.k==='pass'){G.passes++;G.last={p,k:'pass'};if(G.passes>=G.np)lineEnd(G,null);else G.turn=(p+1)%G.np;return}
+  rm(G.hands[p],m.t);linePlace(G,m.t,m.to);G.passes=0;
+  let sc=0;if(G.mode==='fives'){const s=endSum(G);if(s>0&&s%5===0){sc=s;G.scores[p]+=s}}
+  G.last={p,k:'play',t:m.t,to:m.to,sc};
+  if(G.mode==='fives'&&G.scores[p]>=G.target){G.res={w:p,pts:0,blocked:false,pips:G.hands.map(hp),mid:true};G.lastWinner=p;G.phase='over';return}
+  if(!G.hands[p].length)lineEnd(G,p);else G.turn=(p+1)%G.np;
+}
+function lineEnd(G,w){
+  const pips=G.hands.map(hp),blocked=w===null;
+  if(blocked){const mn=Math.min(...pips);w=pips.indexOf(mn)}
+  let pts=pips.reduce((s,x,i)=>i===w?s:s+x,0);if(blocked)pts=Math.max(0,pts-pips[w]);
+  if(G.mode==='fives')pts=Math.round(pts/5)*5;
+  G.scores[w]+=pts;G.res={w,pts,blocked,pips};G.lastWinner=w;
+  G.phase=G.scores.some(s=>s>=G.target)?'over':'roundOver';
+}
+function lineCpu(G){
+  const mv=lineLegal(G,G.turn);if(mv[0].k!=='play')return mv[0];
+  let best=null,bs=-1e9;
+  for(const m of mv){
+    let sc=pip(m.t)+(dbl(m.t)?2:0)+Math.random()*.5;
+    if(G.mode==='fives'){
+      const keep={start:G.start,spinner:G.spinner,forced:G.forced};linePlace(G,m.t,m.to);const s=endSum(G);
+      if(m.to==='S'){G.start=keep.start;G.spinner=keep.spinner;G.forced=keep.forced}else G.arms[m.to].pop();
+      if(s>0&&s%5===0)sc+=s*10;
+    }
+    if(sc>bs){bs=sc;best=m}
+  }
+  return best;
+}
+
+/* ---------- Mexican Train ---------- */
+function trainRound(G){
+  const v=12-G.ri;G.engine=v;
+  const s=shuf(set(12).filter(t=>!(t[0]===v&&t[1]===v))),hs=G.np<=4?15:12;
+  G.hands=[];for(let p=0;p<G.np;p++)G.hands.push(s.splice(0,hs).sort(byPip));
+  G.bone=s;G.trains=G.hands.map(()=>[]);G.mex=[];G.open=G.hands.map(()=>false);G.pending=null;
+  G.turn=(G.first+G.ri)%G.np;G.drew=false;G.passes=0;G.phase='play';G.res=null;G.last=null;
+}
+const tArr=(G,to)=>to==='M'?G.mex:G.trains[to];
+const tEnd=(G,to)=>{const a=tArr(G,to);return a.length?a[a.length-1][1]:G.engine};
+function trainTargets(G,p){
+  if(G.pending!==null)return[G.pending];
+  const o=[p,'M'];for(let q=0;q<G.np;q++)if(q!==p&&G.open[q])o.push(q);return o;
+}
+function trainLegal(G,p){
+  const mv=[];for(const t of G.hands[p])for(const to of trainTargets(G,p))if(has(t,tEnd(G,to)))mv.push({k:'play',t,to});
+  if(mv.length)return mv;
+  return(!G.drew&&G.bone.length)?[{k:'draw'}]:[{k:'pass'}];
+}
+function trainApply(G,m){
+  const p=G.turn,adv=()=>{G.turn=(G.turn+1)%G.np;G.drew=false};
+  if(m.k==='draw'){const t=G.bone.pop();G.hands[p].push(t);G.hands[p].sort(byPip);G.drew=true;G.last={p,k:'draw'};return}
+  if(m.k==='pass'){
+    G.open[p]=true;G.last={p,k:'pass'};
+    G.passes=G.bone.length?0:G.passes+1;
+    if(G.passes>=G.np){trainEnd(G,null);return}
+    adv();return;
+  }
+  const v=tEnd(G,m.to);rm(G.hands[p],m.t);tArr(G,m.to).push(orient(m.t,v));
+  if(m.to===p)G.open[p]=false;
+  if(G.pending!==null&&m.to===G.pending)G.pending=null;
+  G.passes=0;G.last={p,k:'play',t:m.t,to:m.to,dbl:dbl(m.t)};
+  if(!G.hands[p].length){trainEnd(G,p);return}
+  if(dbl(m.t)){G.pending=m.to;G.drew=false;return}
+  adv();
+}
+function trainEnd(G,w){
+  const pips=G.hands.map(hp);pips.forEach((x,i)=>G.scores[i]+=x);
+  G.res={w,pips,blocked:w===null};G.ri++;
+  G.phase=G.ri>=G.rounds?'over':'roundOver';
+}
+function trainCpu(G){
+  const p=G.turn,mv=trainLegal(G,p);if(mv[0].k!=='play')return mv[0];
+  let best=null,bs=-1e9;
+  for(const m of mv){
+    let sc=pip(m.t)+(m.to===p?6:0)+(m.to==='M'?1:0);
+    if(dbl(m.t)){const v=m.t[0];sc+=G.hands[p].some(x=>!same(x,m.t)&&has(x,v))?8:-6}
+    sc+=Math.random()*.5;if(sc>bs){bs=sc;best=m}
+  }
+  return best;
+}
+
+/* ---------- Texas 42 ---------- */
+const isTrump=(t,tr)=>tr==='d'?dbl(t):typeof tr==='number'?has(t,tr):false;
+const leadSuit=(t,tr)=>isTrump(t,tr)?tr:Math.max(t[0],t[1]);
+const follows=(t,S,tr)=>S==='d'?dbl(t):S===tr?has(t,tr):(has(t,S)&&!isTrump(t,tr));
+const rank=(t,S)=>S==='d'?t[0]:dbl(t)?100:(t[0]===S?t[1]:t[0]);
+const count=t=>{const s=pip(t);return s===10?10:s===5?5:0};
+function trickWinner(trick,S,tr){
+  const tr4=trick.filter(x=>isTrump(x.t,tr)),pool=tr4.length?tr4:trick.filter(x=>follows(x.t,S,tr)),R=tr4.length?tr:S;
+  let b=pool[0];for(const x of pool)if(rank(x.t,R)>rank(b.t,R))b=x;return b.p;
+}
+function fRound(G){
+  const s=shuf(set(6));G.hands=[];for(let p=0;p<4;p++)G.hands.push(s.splice(0,7).sort(byPip));
+  G.bone=[];G.phase='bid';G.bids=[];G.high={p:-1,v:0};G.trump=null;G.trick=[];G.led=null;G.pts=[0,0];G.tricks=[0,0];
+  G.turn=(G.dealer+1)%4;G.res=null;G.last=null;G.lastTrick=null;G.won=[[],[]];
+}
+const TRUMPS=[0,1,2,3,4,5,6,'d','nt'];
+function fLegal(G,p){
+  if(G.phase==='bid'){
+    const o=[],forced=p===G.dealer&&G.high.p<0;if(!forced)o.push({k:'bid',v:0});
+    for(let v=Math.max(30,G.high.v+1);v<=42;v++)o.push({k:'bid',v});return o;
+  }
+  if(G.phase==='trump')return TRUMPS.map(v=>({k:'trump',v}));
+  const h=G.hands[p];if(!G.trick.length)return h.map(t=>({k:'play',t}));
+  const f=h.filter(t=>follows(t,G.led,G.trump));return(f.length?f:h).map(t=>({k:'play',t}));
+}
+function fApply(G,m){
+  const p=G.turn;
+  if(m.k==='bid'){
+    G.bids.push({p,v:m.v});G.last={p,k:'bid',v:m.v};if(m.v>G.high.v)G.high={p,v:m.v};
+    if(p===G.dealer){G.phase='trump';G.turn=G.high.p}else G.turn=(p+1)%4;return;
+  }
+  if(m.k==='trump'){G.trump=m.v;G.phase='play';G.turn=G.high.p;G.last={p,k:'trump',v:m.v};return}
+  rm(G.hands[p],m.t);G.trick.push({p,t:m.t});if(G.trick.length===1)G.led=leadSuit(m.t,G.trump);
+  G.last={p,k:'play',t:m.t};
+  if(G.trick.length<4){G.turn=(p+1)%4;return}
+  const w=trickWinner(G.trick,G.led,G.trump),tm=w%2,pts=1+G.trick.reduce((s,x)=>s+count(x.t),0);
+  G.pts[tm]+=pts;G.tricks[tm]++;G.won[tm].push(G.trick.map(x=>x.t));G.lastTrick={trick:G.trick,w,pts};G.trick=[];G.led=null;G.turn=w;
+  const bt=G.high.p%2,bid=G.high.v,done=G.hands.every(h=>!h.length);
+  let res=null;if(G.pts[bt]>=bid)res=true;else if(G.pts[1-bt]>42-bid||done)res=false;
+  if(res!==null){
+    const wt=res?bt:1-bt;G.marks[wt]++;G.res={made:res,bt,bid,wt,pts:G.pts.slice()};
+    G.phase=G.marks[wt]>=G.target?'over':'roundOver';
+  }
+}
+function fEval(h){
+  let best={bid:0,tr:6};
+  for(let s=0;s<=6;s++){
+    const tr=h.filter(t=>has(t,s)),n=tr.length,hd=h.some(t=>t[0]===s&&t[1]===s),od=h.filter(t=>dbl(t)&&t[0]!==s).length;
+    let b=0;if(n>=4&&hd)b=30+(n-4)*3+od*2;else if(n>=5)b=30+(n-5)*2+od;else if(n>=3&&hd&&od>=2)b=30;
+    if(b>best.bid)best={bid:Math.min(b,42),tr:s};
+  }
+  const d=h.filter(dbl).length;if(d>=4){const b=Math.min(42,30+(d-4)*4);if(b>best.bid)best={bid:b,tr:'d'}}
+  return best;
+}
+function fCpu(G){
+  const p=G.turn,tm=p%2;
+  if(G.phase==='bid'){
+    const e=fEval(G.hands[p]);G.cpuTr=G.cpuTr||{};G.cpuTr[p]=e.tr;
+    const forced=p===G.dealer&&G.high.p<0;if(forced)return{k:'bid',v:30};
+    const need=Math.max(30,G.high.v+1),partnerHigh=G.high.p>=0&&G.high.p%2===tm;
+    if(e.bid>=need&&!(partnerHigh&&e.bid<need+4))return{k:'bid',v:need};return{k:'bid',v:0};
+  }
+  if(G.phase==='trump'){const e=fEval(G.hands[p]);return{k:'trump',v:e.bid?e.tr:(G.cpuTr&&G.cpuTr[p]!=null?G.cpuTr[p]:fEval(G.hands[p]).tr)}}
+  const mv=fLegal(G,p).map(m=>m.t),tr=G.trump,bidTeam=G.high.p%2===tm;
+  const low=a=>a.slice().sort((x,y)=>(count(x)-count(y))||(isTrump(x,tr)-isTrump(y,tr))||(pip(x)-pip(y)))[0];
+  if(!G.trick.length){
+    const trumps=mv.filter(t=>isTrump(t,tr)).sort((a,b)=>rank(b,tr==='d'?'d':tr)-rank(a,tr==='d'?'d':tr));
+    if(bidTeam&&trumps.length)return{k:'play',t:trumps[0]};
+    const offD=mv.filter(t=>dbl(t)&&!isTrump(t,tr));if(offD.length)return{k:'play',t:offD.sort((a,b)=>b[0]-a[0])[0]};
+    return{k:'play',t:low(mv.filter(t=>!isTrump(t,tr)).length?mv.filter(t=>!isTrump(t,tr)):mv)};
+  }
+  const cur=trickWinner(G.trick,G.led,tr),pw=cur%2===tm,last=G.trick.length===3;
+  if(pw&&(last||G.trick.length===2)){const c=mv.filter(t=>count(t)&&!isTrump(t,tr)).sort((a,b)=>count(b)-count(a));if(c.length)return{k:'play',t:c[0]};return{k:'play',t:low(mv)}}
+  const win=mv.filter(t=>trickWinner(G.trick.concat([{p,t}]),G.led,tr)===p);
+  if(win.length&&!pw){win.sort((a,b)=>(count(a)-count(b))||(pip(a)-pip(b)));return{k:'play',t:win[0]}}
+  return{k:'play',t:low(mv)};
+}
+
+/* ---------- public API ---------- */
+function newMatch(mode,o={}){
+  if(mode==='42'){const G={mode,np:4,marks:[0,0],target:o.target||7,dealer:(Math.random()*4)|0,round:0};fRound(G);G.round=1;return G}
+  if(mode==='train'){const np=o.np||4,G={mode,np,scores:Array(np).fill(0),rounds:o.rounds||13,ri:0,first:(Math.random()*np)|0};trainRound(G);return G}
+  const np=o.np||2,G={mode,np,scores:Array(np).fill(0),target:o.target||(mode==='fives'?150:100),round:0,lastWinner:-1};lineRound(G);return G;
+}
+const legal=(G,p=G.turn)=>G.phase==='over'||G.phase==='roundOver'||p!==G.turn?[]:G.mode==='42'?fLegal(G,p):G.mode==='train'?trainLegal(G,p):lineLegal(G,p);
+const apply=(G,m)=>G.mode==='42'?fApply(G,m):G.mode==='train'?trainApply(G,m):lineApply(G,m);
+const cpu=G=>G.mode==='42'?fCpu(G):G.mode==='train'?trainCpu(G):lineCpu(G);
+function nextRound(G){if(G.phase!=='roundOver')return;if(G.mode==='42'){G.dealer=(G.dealer+1)%4;G.round++;fRound(G)}else if(G.mode==='train')trainRound(G);else lineRound(G)}
+function winner(G){
+  if(G.mode==='42')return G.marks[0]>=G.target?0:1;
+  if(G.mode==='train'){const mn=Math.min(...G.scores);return G.scores.indexOf(mn)}
+  const mx=Math.max(...G.scores);return G.scores.indexOf(mx);
+}
+return{set,pip,dbl,same,has,hp,ends,endSum,tEnd,trainTargets,isTrump,leadSuit,follows,count,trickWinner,newMatch,legal,apply,cpu,nextRound,winner};
+})();
+if(typeof module!=='undefined')module.exports=D;
+
+</script>
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const fmt=t=>{const h=(t/3600)|0,m=((t%3600)/60)|0,s=t%60;return(h?h+':'+String(m).padStart(2,'0'):m)+':'+String(s).padStart(2,'0')};
+const gid=()=>Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,8);
+const plural=(n,w)=>n+' '+w+(n===1?'':'s');
+
+/* ---------- modes ---------- */
+const MODES={
+  draw:{name:'Draw',d:'Match the ends. Draw from the boneyard when stuck.',opts:{np:[2,3,4],target:[100,150]},def:{np:2,target:100},
+    rules:['Play a domino that matches an open end of the line.','No match? Draw from the boneyard until you can play. If it is empty, pass.','Empty your hand first to win the round and score the pips left in everyone else\'s hands.','If nobody can play, the lowest hand wins the difference.','First to the target score wins.']},
+  fives:{name:'All Fives',d:'Score when the ends add up to a multiple of 5.',opts:{np:[2,3,4],target:[150,250]},def:{np:2,target:150},
+    rules:['Play like Draw: match an open end, draw when stuck.','After each play, add up all the open ends. A double at an end counts both halves.','If the total is a multiple of 5 (5, 10, 15…), you score it.','When the first tile is a double it is the spinner: once both sides are covered it opens up and down too.','Going out scores the other hands\' pips, rounded to the nearest 5. First to the target wins.']},
+  '42':{name:'Texas 42',d:'Bid, name trumps, and take tricks with your partner.',opts:{target:[7,3]},def:{target:7},
+    rules:['You and Hank (across) play against Rosa and Mae.','Bid how many of the 42 points your team will take (30–42), or pass. If everyone passes, the dealer must bid 30.','The high bidder names trumps: a suit (blanks to sixes), doubles, or follow-me (no trumps).','The higher end of a led domino is its suit; any domino with the trump number is a trump. Follow suit if you can.','Each trick is worth 1 point. Count dominoes add more: 5-5 and 6-4 are 10, 5-0, 4-1 and 3-2 are 5.','Make your bid to win a mark; fall short and the other team gets it. First to the mark target wins.']},
+  train:{name:'Mexican Train',d:'Build your train from the hub with double-twelve tiles.',opts:{np:[2,3,4],rounds:[13,7]},def:{np:4,rounds:13},
+    rules:['Each round starts with a double in the hub: 12-12, then 11-11, and so on down.','Play one domino per turn on your own train, the shared Mexican train, or any train marked Open.','Can\'t play? Draw one. If it still doesn\'t fit, pass and your train becomes Open to everyone.','Play a double and you go again. A double must be covered before anyone plays anywhere else.','When someone goes out, everyone adds the pips left in their hand. Lowest total after the last round wins.']}
+};
+const NAMES=['You','Rosa','Hank','Mae'];
+const ORDER=['draw','fives','42','train'];const ME=()=>ORDER.map(k=>[k,MODES[k]]);
+const TRN=['Blanks','Aces','Deuces','Treys','Fours','Fives','Sixes'];
+const trumpName=v=>v==='d'?'Doubles':v==='nt'?'Follow me':TRN[v];
+
+/* ---------- style ---------- */
+let OPT={tile:'ivory',num:'hi',table:'jade'};try{Object.assign(OPT,JSON.parse(localStorage.getItem('dom-style-v1'))||{})}catch(e){}
+const PC=['#000','#1f5fae','#2f8a4f','#c8312f','#6b3fa0','#1b1b1b','#d06a12','#0f7c86','#7a3b1d','#b0306f','#3f6a14','#8a6d00','#2b4d8f'];
+const TILES={
+  ivory:{name:'Ivory',bg:'#fbf6e9',edge:'#cdbf9c',line:'#7d6f52',pip:v=>'#1b1b1b',brass:'#b08a3c'},
+  color:{name:'Color pips',bg:'#fbf6e9',edge:'#cdbf9c',line:'#7d6f52',pip:v=>PC[v],brass:'#b08a3c'},
+  white:{name:'Classic white',bg:'#ffffff',edge:'#c9cfd8',line:'#8a94a3',pip:v=>'#18284a',brass:'#9aa4b3'},
+  black:{name:'Black',bg:'#202326',edge:'#000',line:'#5d636a',pip:v=>'#f4f1e8',brass:'#c9a24a'}
+};
+const TABLES={jade:['Jade','#1d6a4b','#0f3527','#145238','#09241a'],teal:['Teal','#17656c','#0b3337','#0f4c52','#062124'],burgundy:['Burgundy','#7a2635','#3d1219','#5c1a26','#250a0f'],walnut:['Walnut','#6a4429','#2f1d10','#4f311c','#1d1209'],slate:['Slate','#3d4b54','#1d252a','#2b363d','#12181c']};
+if(!TILES[OPT.tile])OPT.tile='ivory';if(!TABLES[OPT.table])OPT.table='jade';if(!['pips','nums','hi'].includes(OPT.num))OPT.num='hi';
+function applyStyle(){
+  const tb=TABLES[OPT.table],r=document.documentElement.style;
+  r.setProperty('--felt',`light-dark(${tb[1]},${tb[2]})`);r.setProperty('--felt2',`light-dark(${tb[3]},${tb[4]})`);
+  document.querySelectorAll('meta[name=theme-color]').forEach(m=>m.content=(m.media||'').includes('dark')?tb[2]:tb[1]);
+  SC={};
+}
+const G3=[12.5,25,37.5];
+const PP={1:[[1,1]],2:[[0,0],[2,2]],3:[[0,0],[1,1],[2,2]],4:[[0,0],[2,0],[0,2],[2,2]],5:[[0,0],[2,0],[1,1],[0,2],[2,2]],6:[[0,0],[0,1],[0,2],[2,0],[2,1],[2,2]],
+  7:[[0,0],[0,1],[0,2],[2,0],[2,1],[2,2],[1,1]],8:[[0,0],[0,1],[0,2],[2,0],[2,1],[2,2],[1,0],[1,2]],9:[[0,0],[0,1],[0,2],[1,0],[1,1],[1,2],[2,0],[2,1],[2,2]]};
+const P4={10:[[0,0],[0,1],[0,2],[0,3],[2,0],[2,1],[2,2],[2,3],[1,1],[1,2]],11:[[0,0],[0,1],[0,2],[0,3],[2,0],[2,1],[2,2],[2,3],[1,1],[1,2],[1,0]],12:[[0,0],[0,1],[0,2],[0,3],[1,0],[1,1],[1,2],[1,3],[2,0],[2,1],[2,2],[2,3]]};
+function half(v,ox,oy,st){
+  if(OPT.num==='nums'||(OPT.num==='hi'&&v>6))return v===0?'':`<text x="${ox+25}" y="${oy+26}" font-size="${v>9?25:29}" text-anchor="middle" dominant-baseline="central" fill="${st.pip(v)}" font-family="Outfit,sans-serif" font-weight="700">${v}</text>`;
+  if(v<=9)return(PP[v]||[]).map(([c,r])=>`<circle cx="${ox+G3[c]}" cy="${oy+G3[r]}" r="${v>6?4.4:5}" fill="${st.pip(v)}"/>`).join('');
+  return P4[v].map(([c,r])=>`<circle cx="${ox+12.5+c*12.5}" cy="${oy+9.5+r*10.3}" r="3.7" fill="${st.pip(v)}"/>`).join('');
+}
+let SC={};
+function dsvg(a,b,o,px){ // o: 'h' or 'v'; px = short side in px
+  const k=a+'|'+b+'|'+o+'|'+OPT.tile+'|'+OPT.num;
+  if(!SC[k]){
+    const st=TILES[OPT.tile],h=o==='h',W=h?100:50,H=h?50:100;
+    const h2=h?half(b,50,0,st):half(b,0,50,st);
+    SC[k]=`viewBox="0 0 ${W} ${H}"><rect x="1" y="1" width="${W-2}" height="${H-2}" rx="7" fill="${st.bg}" stroke="${st.edge}" stroke-width="2"/>`+
+      (h?`<line x1="50" y1="6" x2="50" y2="44" stroke="${st.line}" stroke-width="1.6"/>`:`<line x1="6" y1="50" x2="44" y2="50" stroke="${st.line}" stroke-width="1.6"/>`)+
+      `<circle cx="${h?50:25}" cy="${h?25:50}" r="2.4" fill="${st.brass}"/>`+half(a,0,0,st)+h2+'</svg>';
+  }
+  const w=o==='h'?px*2:px,hh=o==='h'?px:px*2;
+  return `<svg class="dom" width="${w}" height="${hh}" role="img" aria-label="${a}-${b}" ${SC[k]}`;
+}
+
+/* ---------- state ---------- */
+let G=null,mode='draw',sel=null,T=null,tick=null,view='home';
+const SKEY=m=>'dom-save-v1-'+m;
+function save(){if(!G)return;try{localStorage.setItem(SKEY(G.mode),JSON.stringify(G))}catch(e){}}
+function loadSave(m){try{const o=JSON.parse(localStorage.getItem(SKEY(m)));if(o&&o.mode===m&&o.hands&&o.phase&&o.phase!=='over')return o}catch(e){}return null}
+function clearSave(m){try{localStorage.removeItem(SKEY(m))}catch(e){}}
+const started=g=>g&&g.phase!=='over'&&!g.recorded&&(g.t>=20||g.moves>0);
+
+/* ---------- home ---------- */
+function heroRow(){$('hero').innerHTML=[[6,6],[3,5],[1,4],[2,2],[0,6]].map(([a,b],i)=>dsvg(a,b,i%2?'v':'v',26)).join('')}
+function drawHome(){
+  heroRow();
+  const ic={draw:[[6,3]],fives:[[5,5]],'42':[[6,4]],train:[[12,12]]};
+  $('games').innerHTML=ME().map(([k,m])=>`<button class="gcard" data-m="${k}"><span class="gicon">${dsvg(ic[k][0][0],ic[k][0][1],'v',20)}</span><span><b>${m.name}</b><span>${m.d}</span></span>${loadSave(k)?'<span class="res">Resume</span>':''}</button>`).join('');
+}
+$('games').addEventListener('click',e=>{const b=e.target.closest('.gcard');if(b)openSetup(b.dataset.m)});
+
+/* ---------- setup ---------- */
+let SU={};
+const OLAB={np:'Players',target:'Play to',rounds:'Rounds'};
+function optLabel(k,v,m){if(k==='np')return v===2?'You + 1':v===3?'You + 2':'You + 3';if(k==='target')return m==='42'?v+' marks':v+' points';if(k==='rounds')return v===13?'Full (13)':'Quick (7)';return v}
+function openSetup(m){
+  mode=m;const M=MODES[m];let saved={};try{saved=JSON.parse(localStorage.getItem('dom-setup-'+m))||{}}catch(e){}
+  SU=Object.assign({},M.def,saved);
+  $('suTitle').textContent=M.name;$('suSub').textContent=M.d;
+  $('suOpts').innerHTML=Object.entries(M.opts).map(([k,vals])=>`<div class="lbl">${OLAB[k]}</div><div class="chipset" data-k="${k}">${vals.map(v=>`<button data-v="${v}" aria-pressed="${SU[k]==v}">${optLabel(k,v,m)}</button>`).join('')}</div>`).join('');
+  $('suRules').innerHTML=M.rules.map(r=>`<li>${esc(r)}</li>`).join('');
+  const sv=loadSave(m);$('suResume').hidden=!sv;$('suStart').textContent=sv?'Start a new game':'Start game';
+  $('setup').hidden=false;
+}
+$('suOpts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.parentNode.dataset.k;SU[k]=+b.dataset.v;[...b.parentNode.children].forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$('suCancel').addEventListener('click',()=>{$('setup').hidden=true});
+$('suStart').addEventListener('click',()=>{
+  const old=loadSave(mode);if(old&&started(old))record(old,'quit');
+  try{localStorage.setItem('dom-setup-'+mode,JSON.stringify(SU))}catch(e){}
+  G=D.newMatch(mode,SU);G.id=gid();G.t=0;G.moves=0;G.np=G.np||4;$('setup').hidden=true;enterGame();
+});
+$('suResume').addEventListener('click',()=>{G=loadSave(mode);$('setup').hidden=true;if(G)enterGame()});
+
+/* ---------- game screen ---------- */
+function show(v){view=v;['home','game','stats'].forEach(s=>$(s).hidden=s!==v)}
+function enterGame(){sel=null;show('game');save();let seen=false;try{seen=localStorage.getItem('dom-tut-'+G.mode)}catch(e){}if(!seen)openTut(G.mode);loop()}
+$('gHome').addEventListener('click',()=>{clearTimeout(T);save();show('home');drawHome()});
+$('gHelp').addEventListener('click',()=>openTut(G.mode));
+function openRules(m){const M=MODES[m];$('hlTitle').textContent=M.name+' rules';$('hlRules').innerHTML=M.rules.map(r=>`<li>${esc(r)}</li>`).join('');$('help').hidden=false}
+$('hlClose').addEventListener('click',()=>{$('help').hidden=true;loop()});
+const nm=p=>G.mode==='42'&&p===2?'Hank (partner)':NAMES[p];
+const trainName=to=>to==='M'?'the Mexican train':to===0?'your train':NAMES[to]+'\'s train';
+function lastMsg(){
+  const L=G.last;if(!L)return'';const who=nm(L.p);
+  if(L.k==='draw')return`${who} drew from the boneyard`;
+  if(L.k==='pass')return G.mode==='train'?`${who} passed. ${L.p===0?'Your':who+'\'s'} train is open`:`${who} passed`;
+  if(L.k==='bid')return L.v?`${who} bid ${L.v}`:`${who} passed`;
+  if(L.k==='trump')return`${who} called ${trumpName(L.v)} as trumps`;
+  const t=`${L.t[0]}-${L.t[1]}`;
+  if(G.mode==='train')return`${who} played ${t} on ${trainName(L.to)}${L.dbl?'. Double! It must be covered':''}`;
+  if(G.mode==='42'&&!G.trick.length&&G.lastTrick)return`${nm(G.lastTrick.w)} took the trick (+${G.lastTrick.pts})`;
+  return`${who} played ${t}${L.sc?` · <em>scored ${L.sc}</em>`:''}`;
+}
+function playersStrip(){
+  if(G.mode==='42'){
+    $('players').innerHTML=[['Us','You + Hank',0],['Them','Rosa + Mae',1]].map(([a,b,i])=>`<div class="pl"><b>${a}: ${b}</b><span>Marks <span class="sc">${G.marks[i]}</span> / ${G.target}${G.phase==='play'?` · ${G.pts[i]} pts`:''}</span></div>`).join('');return;
+  }
+  $('players').innerHTML=G.hands.map((h,p)=>`<div class="pl${G.turn===p&&G.phase==='play'?' on':''}"><b>${NAMES[p]}</b><span><span class="sc">${G.scores[p]}</span>${G.mode==='train'?' pips':' pts'}</span><span>${plural(h.length,'tile')}</span></div>`).join('');
+}
+function subLine(){
+  if(G.mode==='42')return`Hand ${G.round}`;
+  if(G.mode==='train')return`Round ${Math.min(G.ri+(G.phase==='play'?1:0),G.rounds)} of ${G.rounds}`;
+  return`Round ${G.round} · to ${G.target}`;
+}
+let targets=[];
+function myLegal(){return G.turn===0&&G.phase!=='over'&&G.phase!=='roundOver'?D.legal(G,0):[]}
+function render(){
+  if(!G)return;
+  $('gTitle').textContent=MODES[G.mode].name;$('gSub').textContent=subLine();playersStrip();
+  const L=myLegal(),plays=L.filter(m=>m.k==='play');
+  targets=sel?plays.filter(m=>D.same(m.t,sel)).map(m=>m.to):[];
+  if(G.mode==='42')board42(L);else if(G.mode==='train')boardTrain();else boardLine();
+  if(G.phase==='roundOver'||G.phase==='over')$('board').insertAdjacentHTML('beforeend',`<div class="overlay">${resultPanel()}</div>`);
+  // message
+  let m=lastMsg();
+  if(G.turn===0&&G.phase!=='roundOver'&&G.phase!=='over'){
+    let you='';
+    if(G.phase==='bid')you='Your bid';else if(G.phase==='trump')you='Name trumps';
+    else if(sel&&targets.length>1)you='Tap where to play it';
+    else if(plays.length)you=G.mode==='train'&&G.pending!==null?'Cover the double':'Your turn: tap a glowing domino';
+    else if(L[0]&&L[0].k==='draw')you='No match. Draw a domino';
+    else if(L[0]&&L[0].k==='pass')you='No match. You have to pass';
+    m=(m?m+'. ':'')+`<em>${you}</em>`;
+  }
+  $('msg').innerHTML=m;
+  // actions
+  const a=[];if(L.some(x=>x.k==='draw'))a.push('<button class="pill" data-a="draw">Draw</button>');if(L.some(x=>x.k==='pass'))a.push('<button class="pill alt" data-a="pass">Pass</button>');
+  $('acts').innerHTML=a.join('');
+  // hand
+  const h=G.hands[0],n=h.length,W=$('hand').clientWidth||360;
+  let html;
+  if(n<=8){const px=Math.max(26,Math.min(46,Math.floor((W-(n-1)*6)/Math.max(n,1))));html=h.map((t,i)=>handTile(t,i,'v',px,plays)).join('')}
+  else{const rows=Math.ceil(n/5),per=Math.ceil(n/rows),px=Math.max(20,Math.min(30,Math.floor((W-(per-1)*6)/(2*per))));html=h.map((t,i)=>handTile(t,i,'h',px,plays)).join('')}
+  $('hand').innerHTML=html||'<span class="empty">No tiles left</span>';
+}
+function handTile(t,i,o,px,plays){
+  const ok=plays.some(m=>D.same(m.t,t)),isSel=sel&&D.same(sel,t),myTurnPlay=G.turn===0&&(G.phase==='play'||(G.mode!=='42'&&G.phase==='play'));
+  const c=isSel?'sel':ok?'ok':(myTurnPlay&&plays.length?'no':'');
+  return `<button class="ht ${c}" data-i="${i}" aria-label="${t[0]}-${t[1]}${ok?', playable':''}">${dsvg(t[0],t[1],o,px)}</button>`;
+}
+$('hand').addEventListener('click',e=>{
+  const b=e.target.closest('.ht');if(!b||G.turn!==0)return;
+  const t=G.hands[0][+b.dataset.i],mv=myLegal().filter(m=>m.k==='play'&&D.same(m.t,t));
+  if(!mv.length)return;
+  const tos=[...new Set(mv.map(m=>String(m.to)))];
+  if(tos.length===1||G.mode==='42'){human(mv[0]);return}
+  if(sel&&D.same(sel,t)){sel=null}else sel=t;render();
+});
+$('acts').addEventListener('click',e=>{const b=e.target.closest('button');if(b)human({k:b.dataset.a})});
+$('board').addEventListener('click',e=>{
+  const nx=e.target.closest('[data-next]');if(nx){nextOrRestart(nx.dataset.next);return}
+  const bd=e.target.closest('[data-bid]');if(bd){human({k:'bid',v:+bd.dataset.bid});return}
+  const tr=e.target.closest('[data-tr]');if(tr){const v=tr.dataset.tr;human({k:'trump',v:v==='d'||v==='nt'?v:+v});return}
+  const r=e.target.closest('[data-to]');if(r&&sel){const to=r.dataset.to,toV=to==='M'||isNaN(+to)?to:+to;const m=myLegal().find(m=>m.k==='play'&&D.same(m.t,sel)&&String(m.to)===String(toV));if(m)human(m)}
+});
+function human(m){if(!G||G.turn!==0)return;if(!D.legal(G,0).some(x=>JSON.stringify(x)===JSON.stringify(m)))return;sel=null;D.apply(G,m);G.moves++;save();loop()}
+function nextOrRestart(k){
+  if(k==='next'){D.nextRound(G);sel=null;save();loop()}
+  else if(k==='again'){const o=SU&&mode===G.mode?SU:MODES[G.mode].def;G=D.newMatch(G.mode,Object.assign({},MODES[G.mode].def,(()=>{try{return JSON.parse(localStorage.getItem('dom-setup-'+G.mode))||{}}catch(e){return{}}})()));G.id=gid();G.t=0;G.moves=0;save();loop()}
+  else if(k==='home'){clearSave(G.mode);show('home');drawHome()}
+}
+function loop(){
+  clearTimeout(T);if(!G||view!=='game')return;render();if(!$('tut').hidden||!$('help').hidden)return;
+  if(G.phase==='over'){if(!G.recorded){record(G,D.winner(G)===0?'won':'lost');save();clearSave(G.mode)}return}
+  if(G.phase==='roundOver'||G.turn===0)return;
+  const m=D.cpu(G);let d=m.k==='draw'?320:700;
+  if(G.mode==='42'){if(G.phase!=='play')d=650;else if(!G.trick.length&&G.lastTrick&&G.last&&G.last.k==='play')d=1400}
+  T=setTimeout(()=>{if(!G||view!=='game'||!$('tut').hidden||!$('help').hidden)return;D.apply(G,m);save();loop()},d);
+}
+
+/* ---------- boards ---------- */
+function rowHTML(to,label,sub,end,tiles,extra=''){
+  const tg=targets.map(String).includes(String(to));
+  return `<div class="row${tg?' tgt':''}" ${tg?`data-to="${to}"`:''}><div class="rl"><b>${label}</b>${sub?`<span>${sub}</span>`:''}<span class="endv" title="Open end">${end}</span>${extra}</div><div class="chips">${tiles||'<span class="empty">Empty</span>'}</div></div>`;
+}
+const chainTiles=arr=>arr.map(o=>D.dbl(o)?dsvg(o[0],o[1],'v',18):dsvg(o[0],o[1],'h',18)).join('');
+function boardLine(){
+  const A=G.arms,s=G.start;let h='';
+  if(!s){
+    const tg=targets.includes('S');
+    h=`<div class="startrow${tg?' tgt':''}" ${tg?'data-to="S"':''}>${G.forced&&G.turn===0?'Lead with your highest double':'Waiting for the first domino'}</div>`;
+  }else{
+    const es=D.ends(G),ev=a=>(es.find(e=>e.arm===a)||{}).v;
+    h=`<div class="startrow">First domino ${D.dbl(s)?dsvg(s[0],s[1],'v',22):dsvg(s[0],s[1],'h',22)}${G.spinner?'<span class="badge">Spinner</span>':''}</div>`;
+    h+=rowHTML('L','Left end','',ev('L'),chainTiles(A.L));
+    h+=rowHTML('R','Right end','',ev('R'),chainTiles(A.R));
+    if(G.spinner){
+      if(A.L.length&&A.R.length){h+=rowHTML('U','Up','from spinner',ev('U'),chainTiles(A.U));h+=rowHTML('D','Down','from spinner',ev('D'),chainTiles(A.D))}
+      else h+='<div class="bone">Up and down open once both sides of the spinner are covered</div>';
+    }
+    if(G.mode==='fives')h+=`<div class="bone">Open ends total <b style="color:var(--ink)">&nbsp;${D.endSum(G)}</b></div>`;
+  }
+  h+=`<div class="bone">Boneyard: ${plural(G.bone.length,'domino')}</div>`;
+  $('board').innerHTML=h;
+}
+function boardTrain(){
+  let h=`<div class="startrow">Hub ${dsvg(G.engine,G.engine,'h',22)}</div>`;
+  for(let p=0;p<G.np;p++){
+    const extra=(G.open[p]?'<span class="badge">Open</span>':'')+(G.pending===p?'<span class="badge dbl">Cover double</span>':'');
+    h+=rowHTML(p,p===0?'Your train':NAMES[p],'',D.tEnd(G,p),chainTiles(G.trains[p]),extra);
+  }
+  h+=rowHTML('M','Mexican','train',D.tEnd(G,'M'),chainTiles(G.mex),(G.pending==='M'?'<span class="badge dbl">Cover double</span>':''));
+  h+=`<div class="bone">Boneyard: ${plural(G.bone.length,'domino')}</div>`;
+  $('board').innerHTML=h;
+}
+function board42(L){
+  const show=G.trick.length?G.trick:(G.lastTrick?G.lastTrick.trick:[]),done=!G.trick.length&&G.lastTrick;
+  const slots=[0,1,2,3].map(p=>{const x=show.find(y=>y.p===p);return`<div class="slot s${p}">${x?dsvg(x.t[0],x.t[1],'v',28):''}</div>`}).join('');
+  const seat=(p,txt)=>`<div class="seat${G.turn===p&&G.phase!=='roundOver'&&G.phase!=='over'?' on':''}"><b>${nm(p)}</b>${txt}</div>`;
+  const cnt=p=>plural(G.hands[p].length,'domino');
+  let info='';
+  if(G.high.p>=0)info+=`<span>Bid <b>${G.high.v}</b> by ${nm(G.high.p)}</span>`;
+  if(G.trump!==null)info+=`<span>Trumps <b>${trumpName(G.trump)}</b></span>`;
+  if(G.phase==='play')info+=`<span>Us <b>${G.pts[0]}</b> · Them <b>${G.pts[1]}</b></span>`;
+  let center=`<div class="trick${done?' done':''}">${slots}</div>`;
+  if(G.phase==='bid'||G.phase==='trump'){
+    const bids=G.bids.map(b=>`${nm(b.p)}: ${b.v?b.v:'pass'}`).join(' · ')||'Bidding starts left of the dealer';
+    let inner=`<p>${esc(bids)}</p>`;
+    if(G.turn===0&&G.phase==='bid')inner+=`<div class="bids">${L.map(m=>m.v?`<button data-bid="${m.v}">${m.v}</button>`:`<button class="pass" data-bid="0">Pass</button>`).join('')}</div>`;
+    if(G.turn===0&&G.phase==='trump'){const sug=suggestTrump();inner+=`<div class="trumps">${[0,1,2,3,4,5,6,'d','nt'].map(v=>`<button data-tr="${v}" class="${v===sug?'sug':''}">${trumpName(v)}</button>`).join('')}</div><p style="font-size:13px">Outlined: suggested from your hand</p>`}
+    center=`<div class="panel" style="max-width:340px"><h3>${G.phase==='bid'?'Bidding':'Name trumps'}</h3>${inner}</div>`;
+  }
+  $('board').innerHTML=`<div class="t42"><div></div>${seat(2,cnt(2))}<div></div>${seat(1,cnt(1))}${center}${seat(3,cnt(3))}<div></div>${seat(0,G.dealer===0?'Dealer':'')}<div></div><div class="info42">${info}<span>Dealer: ${nm(G.dealer)}</span></div></div>`;
+}
+function suggestTrump(){
+  const h=G.hands[0];let best=6,bs=-1;
+  for(let s=0;s<=6;s++){const n=h.filter(t=>D.has(t,s)).length+(h.some(t=>t[0]===s&&t[1]===s)?1.5:0)+s*.01;if(n>bs){bs=n;best=s}}
+  if(h.filter(D.dbl).length>=4&&h.filter(D.dbl).length+1>bs)best='d';return best;
+}
+function resultPanel(){
+  const over=G.phase==='over',R=G.res,btn=over?`<button class="pill" data-next="again">Play again</button><button class="pill alt" data-next="home">All games</button>`:`<button class="pill" data-next="next">Next ${G.mode==='42'?'hand':'round'}</button>`;
+  let h='',p='';
+  if(G.mode==='42'){
+    const us=R.bt===0;h=R.made?(us?'You made the bid!':'They made their bid'):(us?'Your team was set':'You set them!');
+    p=`<p>Bid ${R.bid} · Us ${R.pts[0]} · Them ${R.pts[1]}</p><p>Marks: Us ${G.marks[0]} · Them ${G.marks[1]}</p>`;
+    if(over)h=G.marks[0]>=G.target?'You and Hank win!':'Rosa and Mae win';
+  }else if(G.mode==='train'){
+    h=R.w===null?'Round blocked':R.w===0?'You went out!':`${NAMES[R.w]} went out`;
+    p=`<table class="sbt"><tr><td></td><td>This round</td><td>Total</td></tr>${G.scores.map((s,i)=>`<tr class="${i===0?'me':''}"><td>${NAMES[i]}</td><td>${R.pips[i]}</td><td>${s}</td></tr>`).join('')}</table><p style="font-size:13px">Lowest total wins</p>`;
+    if(over){const w=D.winner(G);h=w===0?'You win!':`${NAMES[w]} wins`}
+  }else{
+    h=R.mid?`${NAMES[R.w]} reached ${G.target}`:R.blocked?`Blocked: ${R.w===0?'you have':NAMES[R.w]+' has'} the lowest hand`:R.w===0?'You dominoed!':`${NAMES[R.w]} dominoed`;
+    p=`${R.mid?'':`<p>+${R.pts} points</p>`}<table class="sbt">${G.scores.map((s,i)=>`<tr class="${i===0?'me':''}"><td>${NAMES[i]}</td><td>${s}</td></tr>`).join('')}</table>`;
+    if(over){const w=D.winner(G);h=(w===0?'You win! ':`${NAMES[w]} wins. `)+h}
+  }
+  return`<div class="panel"><h3>${h}</h3>${p}<div class="row2">${btn}</div></div>`;
+}
+setInterval(()=>{if(G&&view==='game'&&G.phase!=='over'&&!document.hidden){G.t=(G.t||0)+1;if(G.t%10===0)save()}},1000);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)save()});
+addEventListener('resize',()=>{if(view==='game')render()});
+
+/* ---------- tutorial ---------- */
+const back=px=>{const st=TILES[OPT.tile];return`<svg class="dom" width="${px}" height="${px*2}" viewBox="0 0 50 100" aria-hidden="true"><rect x="1" y="1" width="48" height="98" rx="7" fill="${st.line}" stroke="${st.edge}" stroke-width="2"/><circle cx="25" cy="50" r="3" fill="${st.brass}"/></svg>`};
+const V=(a,b,px=26,c='')=>c?`<span class="${c}">${dsvg(a,b,'v',px)}</span>`:dsvg(a,b,'v',px);
+const H=(a,b,px=20,c='')=>c?`<span class="${c}">${dsvg(a,b,'h',px)}</span>`:dsvg(a,b,'h',px);
+const ch=v=>`<span class="chipv">${v}</span>`;
+const TUT={
+  draw:[
+    ['Your hand','You get 7 dominoes (5 each with 3 or 4 players). Each half shows 0 to 6 pips. Your hand sits at the bottom of the screen.',()=>`<div class="tr">${V(6,6)}${V(2,5)}${V(1,3)}${V(0,4)}${V(3,6)}</div><span class="lab">Your hand</span>`],
+    ['Match an open end','The line has two open ends. Play a domino with a matching number. Playable dominoes glow, so just tap one.',()=>`<div class="tr"><span class="lab">Left end</span>${ch(6)}${H(6,3)}${H(3,5)}${ch(5)}<span class="lab">Right end</span></div><div class="tr">${V(5,2,26,'hl')}<span class="lab">5-2 fits the right end</span></div>`],
+    ['Fits both ends?','If a domino matches more than one end, it lifts up and the ends it can go on light up. Tap the row where you want it.',()=>`<div class="tr">${ch(4)}<span class="lab">Left</span> &nbsp; ${ch(1)}<span class="lab">Right</span></div><div class="tr">${V(1,4,26,'hl')}</div><span class="lab">1-4 fits both, so you choose</span>`],
+    ['Stuck? Draw','No match means you draw from the boneyard, one at a time, until you can play. If it is empty, you pass.',()=>`<div class="tr">${back(20)}${back(20)}${back(20)}${back(20)}</div><span class="lab">Boneyard</span><span class="pill" style="height:36px;display:inline-flex;align-items:center;font-size:14px">Draw</span>`],
+    ['Win the round','Play your last domino to win the round. You score every pip left in the other players\' hands. First to the target wins the game.',()=>`<div class="tr">${V(6,4,24)}${V(2,1,24)}</div><span class="lab">Left in Rosa's hand: 6+4+2+1</span><span class="gold">You score 13</span>`],
+    ['If everyone is stuck','When nobody can play and the boneyard is empty, the round is blocked. The lowest hand wins the difference.',()=>`<div class="tr"><span class="lab">You</span>${V(1,0,22)} <span class="lab">vs Rosa</span>${V(5,6,22)}</div><span class="gold">You score 11 − 1 = 10</span>`]
+  ],
+  fives:[
+    ['Same moves as Draw','Match an open end and draw when you are stuck. The twist: you score points during play.',()=>`<div class="tr">${ch(6)}${H(6,3)}${H(3,5)}${ch(5)}</div><div class="tr">${V(5,2,26,'hl')}</div>`],
+    ['Count the open ends','After each play, add up every open end. If the total is a multiple of 5 (5, 10, 15…), you score it.',()=>`<div class="tr">${ch(6)}${H(6,4)}${H(4,4)}${H(4,2)}${ch(4)}</div><span class="lab">6 + 4 = 10</span><span class="gold">Scores 10</span>`],
+    ['Doubles count twice','A double sitting at an open end counts both halves. 3-3 at an end counts as 6.',()=>`<div class="tr">${ch(4)}${H(4,1)}${H(1,3)}${V(3,3,20)}${ch(6)}</div><span class="lab">4 + (3+3) = 10</span><span class="gold">Scores 10</span>`],
+    ['The spinner','When the first domino is a double, it is the spinner. Once both sides are covered, it opens up and down too, so there are four ends to count.',()=>`<div class="x"><span></span>${H(5,1,16)}<span></span>${H(2,5,16)}${V(5,5,18)}${H(5,0,16)}<span></span>${H(5,6,16)}<span></span></div><span class="lab">Left, right, up and down</span>`],
+    ['Going out','Go out first to score the other hands\' pips, rounded to the nearest 5. The ends total shows under the board so you never have to add it up yourself.',()=>`<div class="tr">${V(6,5,22)}${V(1,0,22)}</div><span class="lab">12 pips left over</span><span class="gold">Rounds to 10</span>`]
+  ],
+  '42':[
+    ['Partners','Four players, two teams. You sit across from Hank, your partner. Rosa and Mae are the other team.',()=>`<div class="x"><span></span><b>Hank</b><span></span><span class="lab">Rosa</span>${V(6,6,20)}<span class="lab">Mae</span><span></span><b class="gold">You</b><span></span></div>`],
+    ['Where the 42 points come from','Each of the 7 tricks is worth 1 point. Five count dominoes add 35 more: 5-5 and 6-4 are worth 10; 5-0, 4-1 and 3-2 are worth 5.',()=>`<div class="tr">${V(5,5,22)}${V(6,4,22)}<span class="gold">10 each</span></div><div class="tr">${V(5,0,22)}${V(4,1,22)}${V(3,2,22)}<span class="gold">5 each</span></div>`],
+    ['Bid','Each player bids once, starting left of the dealer: pass, or say how many points your team will take (30 to 42). If everyone passes, the dealer must bid 30.',()=>`<div class="tr" style="gap:6px">${['Pass','30','31','32','…'].map(x=>`<span class="chipv" style="height:30px;padding:0 10px">${x}</span>`).join('')}</div><span class="lab">Bid only what your hand can make</span>`],
+    ['Name trumps','The high bidder names trumps. Pick the number you hold most of, ideally with its double. Every domino with that number becomes a trump and beats everything else.',()=>`<div class="tr">${V(6,6,22,'hl')}${V(6,4,22,'hl')}${V(6,2,22,'hl')}${V(6,1,22,'hl')}${V(3,5,22)}</div><span class="lab">Four sixes plus 6-6: call Sixes</span>`],
+    ['Follow suit','The higher end of the led domino is its suit (unless it is a trump). Play the same suit if you can. If you can\'t, play anything, including a trump.',()=>`<div class="tr"><span class="lab">Led</span>${V(5,2,22)}<span class="lab">= fives</span></div><div class="tr">${V(5,1,22,'hl')}<span class="lab">You must play a five</span></div>`],
+    ['Winning the trick','Highest trump wins. With no trumps played, the highest domino of the led suit wins. The double is the highest of its suit. Make your bid to earn a mark; first to 7 marks wins.',()=>`<div class="tr">${V(5,2,20)}${V(5,5,20,'hl')}${V(1,5,20)}${V(0,4,20)}</div><span class="gold">5-5 takes it (and 10 count)</span>`]
+  ],
+  train:[
+    ['The hub','Mexican Train uses double-twelve dominoes. Each round starts with a double in the hub: 12-12 first, then 11-11, down to 0-0.',()=>`<div class="tr">${H(12,12,24)}</div><span class="lab">Everyone builds from the hub's number</span>`],
+    ['Your train','Your train starts from the hub and is yours alone. Each turn, play one domino on the end of your train.',()=>`<div class="tr">${H(12,12,16)}<span class="lab">→</span>${H(12,7,16)}${H(7,3,16)}${ch(3)}</div><div class="tr">${V(3,9,22,'hl')}<span class="lab">3-9 fits</span></div>`],
+    ['The Mexican train','Anyone can start and play on the shared Mexican train. Trains marked Open take anyone\'s dominoes too.',()=>`<div class="tr"><span class="lab">Mexican</span>${H(12,4,16)}${ch(4)}</div><div class="tr"><span class="lab">Rosa · Open</span>${H(12,10,16)}${ch(10)}</div>`],
+    ['Stuck? Draw one','Draw one domino. If it fits, play it. If not, pass, and your train is marked Open until you play on it again.',()=>`<div class="tr">${back(18)}${back(18)}${back(18)}</div><span class="pill" style="height:34px;display:inline-flex;align-items:center;font-size:14px">Draw</span>`],
+    ['Doubles','Play a double and you go again. A double must be covered before anyone plays anywhere else, and the screen tells you when.',()=>`<div class="tr">${H(5,8,16)}${V(8,8,16,'hl')}<span class="lab">→ needs an 8</span></div>`],
+    ['Scoring','When someone plays their last domino, everyone adds up the pips left in their hand. Low score is good: the lowest total after the last round wins.',()=>`<div class="tr">${V(12,11,22)}${V(9,4,22)}</div><span class="lab">Left in your hand</span><span class="gold">+36 to your total</span>`]
+  ]
+};
+let tm='draw',ti=0;
+function openTut(m){tm=m;ti=0;clearTimeout(T);drawTut();$('tut').hidden=false}
+function drawTut(){
+  const S=TUT[tm],st=S[ti];
+  $('tMode').textContent=MODES[tm].name.toUpperCase()+' TUTORIAL';$('tTitle').textContent=st[0];$('tText').textContent=st[1];$('tArt').innerHTML=st[2]();
+  $('tDots').innerHTML=S.map((_,i)=>`<i class="${i===ti?'on':''}"></i>`).join('');
+  $('tBack').textContent=ti?'Back':'Close';$('tNext').textContent=ti===S.length-1?(view==='game'?'Play':'Done'):'Next';
+}
+function closeTut(){$('tut').hidden=true;try{localStorage.setItem('dom-tut-'+tm,'1')}catch(e){}loop()}
+$('tBack').addEventListener('click',()=>{if(ti){ti--;drawTut()}else closeTut()});
+$('tNext').addEventListener('click',()=>{if(ti<TUT[tm].length-1){ti++;drawTut()}else closeTut()});
+$('tRules').addEventListener('click',()=>{$('tut').hidden=true;try{localStorage.setItem('dom-tut-'+tm,'1')}catch(e){}openRules(tm)});
+$('suTut').addEventListener('click',()=>{$('setup').hidden=true;openTut(mode)});
+
+/* ---------- style sheet ---------- */
+function drawStyle(){
+  $('stys').innerHTML=Object.entries(TILES).map(([k,s])=>{const keep=OPT.tile;OPT.tile=k;const pv=[[6,6],[3,5],[9,12]].map(([a,b])=>dsvg(a,b,'v',18)).join('');OPT.tile=keep;return`<button class="sty" data-t="${k}" aria-pressed="${OPT.tile===k}"><span class="pv">${pv}</span>${s.name}</button>`}).join('');
+  $('numMode').innerHTML=[['pips','Pips'],['hi','Numbers for 7+'],['nums','Numbers']].map(([k,n])=>`<button data-n="${k}" aria-pressed="${OPT.num===k}">${n}</button>`).join('');
+  $('tbls').innerHTML=Object.entries(TABLES).map(([k,t])=>`<button data-tb="${k}" aria-pressed="${OPT.table===k}"><i style="background:radial-gradient(circle at 40% 35%,${t[1]},${t[3]})"></i>${t[0]}</button>`).join('');
+}
+const saveStyle=()=>{try{localStorage.setItem('dom-style-v1',JSON.stringify(OPT))}catch(e){}applyStyle();drawStyle();if(view==='game')render();else drawHome()};
+$('stys').addEventListener('click',e=>{const b=e.target.closest('button');if(b){OPT.tile=b.dataset.t;SC={};saveStyle()}});
+$('numMode').addEventListener('click',e=>{const b=e.target.closest('button');if(b){OPT.num=b.dataset.n;SC={};saveStyle()}});
+$('tbls').addEventListener('click',e=>{const b=e.target.closest('button');if(b){OPT.table=b.dataset.tb;saveStyle()}});
+$('hStyle').addEventListener('click',()=>{drawStyle();$('style').hidden=false});
+$('styDone').addEventListener('click',()=>{$('style').hidden=true});
+
+/* ---------- results ---------- */
+const RKEY='dom-results-v1',RES=new Map(),deleting=new Set();
+const nz=x=>Math.max(0,Math.round(Number(x)||0));
+function clean(r){
+  if(!r||typeof r!=='object')return null;const id=String(r.id||'');
+  if(!/^[\w.-]{4,60}$/.test(id)||!MODES[r.mode]||!['won','lost','quit'].includes(r.status))return null;
+  return{id,mode:r.mode,status:r.status,me:nz(r.me),opp:nz(r.opp),np:Math.min(4,Math.max(2,nz(r.np)||2)),t:nz(r.t),at:nz(r.at),synced:!!r.synced};
+}
+try{const a=JSON.parse(localStorage.getItem(RKEY));if(Array.isArray(a))a.forEach(r=>{const c=clean(r);if(c)RES.set(c.id,c)})}catch(e){}
+function saveRes(){try{localStorage.setItem(RKEY,JSON.stringify([...RES.values()]))}catch(e){}}
+function record(g,status){
+  if(!g||g.recorded)return;g.recorded=true;
+  let me,opp;
+  if(g.mode==='42'){me=g.marks[0];opp=g.marks[1]}
+  else if(g.mode==='train'){me=g.scores[0];opp=Math.min(...g.scores.slice(1))}
+  else{me=g.scores[0];opp=Math.max(...g.scores.slice(1))}
+  const r={id:g.id||gid(),mode:g.mode,status,me,opp,np:g.np||4,t:g.t||0,at:Date.now(),synced:false};
+  RES.set(r.id,r);saveRes();queueUp(r);renderStats();
+}
+const margin=r=>r.mode==='train'?r.opp-r.me:r.me-r.opp;
+const sorted=f=>[...RES.values()].filter(r=>f==='all'||r.mode===f).sort((a,b)=>a.at-b.at);
+const when=ms=>new Date(ms).toLocaleString([],{month:'short',day:'numeric',hour:'numeric',minute:'2-digit'});
+const dur=t=>t<3600?Math.round(t/60)+'m':Math.floor(t/3600)+'h '+Math.round(t%3600/60)+'m';
+const tile=(v,l,s='')=>`<div class="tile"><b>${v}</b><span>${l}</span>${s?`<small>${s}</small>`:''}</div>`;
+function calc(list){
+  const fin=list.filter(r=>r.status!=='quit'),wins=list.filter(r=>r.status==='won');
+  let cur=0;for(let i=list.length-1;i>=0&&list[i].status==='won';i--)cur++;
+  let bs=0,run=0;for(const r of list){run=r.status==='won'?run+1:0;if(run>bs)bs=run}
+  const bm=wins.length?Math.max(...wins.map(margin)):null;
+  return{played:list.length,won:wins.length,rate:list.length?Math.round(wins.length/list.length*100):null,cur,bs,bm,avg:fin.length?Math.round(fin.reduce((s,r)=>s+r.t,0)/fin.length):null,total:list.reduce((s,r)=>s+r.t,0)};
+}
+let filt='all',showN=25;
+$('tabs').innerHTML=[['all','All games'],...ME().map(([k,v])=>[k,v.name])].map(([k,n])=>`<button data-f="${k}">${n}</button>`).join('');
+const scoreTxt=r=>r.mode==='42'?`${r.me}–${r.opp} marks`:r.mode==='train'?`${r.me} vs ${r.opp} pips`:`${r.me}–${r.opp}`;
+function renderStats(){
+  if(view!=='stats')return;
+  [...$('tabs').children].forEach(b=>b.classList.toggle('on',b.dataset.f===filt));
+  const list=sorted(filt),st=calc(list);let h='';
+  if(!list.length){$('statsBody').innerHTML=`<div class="card"><p class="emptyc">${filt==='all'?'No games yet.':'No '+MODES[filt].name+' games yet.'} Finish a game and your results will show up here.</p></div>`;return}
+  h+=`<div class="tiles">${tile(st.won,'Won','of '+st.played+' played')}${tile(st.rate+'%','Win rate')}${tile(st.cur,'Win streak','Best '+st.bs)}${tile(st.bm==null?'–':st.bm,'Best margin',filt==='train'?'Pips under the next best':filt==='42'?'Marks':filt==='all'?'Any game':'Points')}${tile(st.avg==null?'–':fmt(st.avg),'Average game')}${tile(dur(st.total),'Time playing')}</div>`;
+  if(filt==='all')h+=`<div class="card"><h3>By game</h3><table class="bt"><thead><tr><th>Game</th><th>Played</th><th>Won</th><th>Win %</th></tr></thead><tbody>`+ME().map(([k,v])=>{const s=calc(sorted(k));return`<tr><td>${v.name}</td><td>${s.played}</td><td>${s.won}</td><td>${s.rate==null?'–':s.rate+'%'}</td></tr>`}).join('')+`</tbody></table></div>`;
+  const rows=list.slice().reverse();
+  h+=`<div class="card"><h3>Recent games</h3><ul class="hist">`+rows.slice(0,showN).map(r=>`<li class="${r.status==='quit'?'q':''}"><div><b>${MODES[r.mode].name}${r.status==='won'?'<span class="tag">Won</span>':r.status==='lost'?'<span class="tag l">Lost</span>':''}</b><span>${when(r.at)} · ${r.mode==='42'?'4 players':plural(r.np,'player')}</span></div><div class="rt"><b>${r.status==='quit'?'Not finished':scoreTxt(r)}</b><span>${fmt(r.t)}</span></div></li>`).join('')+`</ul>${rows.length>showN?`<button class="more" id="moreBtn">Show more (${rows.length-showN} left)</button>`:''}</div>`;
+  $('statsBody').innerHTML=h;
+}
+$('statsBody').addEventListener('click',e=>{if(e.target.closest('#moreBtn')){showN+=25;renderStats()}});
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(b){filt=b.dataset.f;showN=25;renderStats()}});
+$('hStats').addEventListener('click',()=>{show('stats');$('stats').scrollTop=0;renderStats()});
+$('closeStats').addEventListener('click',()=>{$('csvBox').innerHTML='';show('home');drawHome()});
+$('copyBtn').addEventListener('click',()=>{
+  const csv='date,game,result,my_score,opponent_score,players,seconds\n'+sorted('all').map(r=>{const d=new Date(r.at),p=x=>String(x).padStart(2,'0');
+    return`${d.getFullYear()}-${p(d.getMonth()+1)}-${p(d.getDate())} ${p(d.getHours())}:${p(d.getMinutes())},${MODES[r.mode].name},${r.status==='won'?'Won':r.status==='lost'?'Lost':'Not finished'},${r.me},${r.opp},${r.np},${r.t}`}).join('\n');
+  const b=$('copyBtn'),fallback=()=>{$('csvBox').innerHTML='<textarea class="csv" readonly></textarea>';const t=$('csvBox').firstChild;t.value=csv;t.focus();t.select();b.textContent='Select all and copy'};
+  try{navigator.clipboard.writeText(csv).then(()=>{b.textContent='Copied';setTimeout(()=>b.textContent='Copy CSV',2000)},fallback)}catch(e){fallback()}
+});
+$('impBtn').addEventListener('click',()=>{
+  $('csvBox').innerHTML='<div class="imp"><p>Paste results copied with Copy CSV from another copy of this app. Games already here are skipped.</p><textarea class="csv" id="impTxt" placeholder="date,game,result,my_score,opponent_score,players,seconds"></textarea><button class="lnk" id="impGo">Import these results</button><p id="impMsg"></p></div>';
+  $('impTxt').focus();
+  $('impGo').addEventListener('click',()=>{const n=importCsv($('impTxt').value);$('impMsg').textContent=n?`Imported ${plural(n,'game')}.`:'Nothing new to import. Check that you pasted the copied results.'});
+});
+function importCsv(txt){
+  const key=r=>Math.floor(r.at/60000)+'|'+r.mode+'|'+r.me+'|'+r.opp+'|'+r.status,have=new Set([...RES.values()].map(key));let n=0;
+  for(const line of String(txt).split(/\r?\n/)){
+    const f=line.split(',').map(x=>x.trim());if(f.length<7)continue;
+    const m=f[0].match(/^(\d{4})-(\d\d)-(\d\d) (\d\d):(\d\d)$/),md=Object.keys(MODES).find(k=>MODES[k].name===f[1]),st={Won:'won',Lost:'lost','Not finished':'quit'}[f[2]];
+    if(!m||!md||!st)continue;
+    const at=new Date(+m[1],m[2]-1,+m[3],+m[4],+m[5]).getTime();
+    const r=clean({id:'imp-'+at.toString(36)+'-'+md+'-'+nz(f[3])+'-'+nz(f[4]),mode:md,status:st,me:f[3],opp:f[4],np:f[5],t:f[6],at});
+    if(!r||have.has(key(r))||RES.has(r.id))continue;have.add(key(r));RES.set(r.id,r);queueUp(r);n++;
+  }
+  saveRes();renderStats();return n;
+}
+let resetArm=null;
+$('resetBtn').addEventListener('click',async()=>{
+  const b=$('resetBtn');if(!RES.size)return;
+  if(!resetArm){b.textContent=`Clear ${RES.size}?`;resetArm=setTimeout(()=>{resetArm=null;b.textContent='Clear'},4000);return}
+  clearTimeout(resetArm);resetArm=null;b.textContent='Clear';
+  const ids=[...RES.keys()];ids.forEach(id=>deleting.add(id));RES.clear();up.length=0;saveRes();renderStats();
+  if(col)for(const id of ids){try{await col.doc(id).delete()}catch(e){}}
+});
+
+/* ---------- sync to the Claude account (when available) ---------- */
+let col=null,upBusy=false;const up=[];
+const SYNC={local:'Results are saved on this device.',loading:'Loading your saved results…',slow:"Can't reach your saved results yet. Showing this device's copy.",
+  synced:'Results sync to your Claude account, so they follow you across devices. The owner of this game page can see results saved in it.',
+  error:'Syncing stopped. Results are still saved on this device.',full:'Your results storage is full. New results are saved on this device only.'};
+const setSync=k=>{$('sync').textContent=SYNC[k]};
+function queueUp(r){if(col&&!up.includes(r)){up.push(r);pump()}}
+async function pump(){
+  if(upBusy)return;upBusy=true;
+  while(up.length){
+    const r=up.shift();if(!RES.has(r.id))continue;const{synced,...body}=r;
+    for(let k=0;k<2;k++){
+      try{await col.doc(r.id).set(body);const c=RES.get(r.id);if(c){c.synced=true;saveRes()}break}
+      catch(e){if(e&&e.code==='unavailable'&&!k){await new Promise(z=>setTimeout(z,800+Math.random()*1200));continue}
+        setSync(e&&e.code==='quota_exceeded'?'full':'error');up.length=0;break}
+    }
+  }
+  upBusy=false;
+}
+(async()=>{
+  try{
+    if(!window.claude||!window.claude.use)return;
+    const db=await window.claude.use('db'),user=await window.claude.use('user');if(!db||!user)return;
+    const uid=await user.id();if(!uid)return;
+    col=db.collection('players/'+uid+'/games');setSync('loading');
+    const tm=setTimeout(()=>setSync('slow'),10000);
+    col.onSnapshot(snap=>{
+      const ids=new Set();
+      for(const d of snap.docs){if(deleting.has(d.id))continue;const c=clean({...d.data(),id:d.id});if(!c)continue;c.synced=true;ids.add(c.id);RES.set(c.id,c)}
+      if(!snap.metadata.fromCache){
+        clearTimeout(tm);setSync('synced');
+        for(const r of [...RES.values()]){if(ids.has(r.id))continue;if(r.synced&&!snap.metadata.hasPendingWrites)RES.delete(r.id);else if(!r.synced)queueUp(r)}
+      }
+      saveRes();renderStats();
+    },()=>{clearTimeout(tm);setSync('error')});
+  }catch(e){setSync('local')}
+})();
+
+/* ---------- start ---------- */
+applyStyle();drawHome();
+}
+</script>
+<script>if("serviceWorker" in navigator)addEventListener("load",()=>navigator.serviceWorker.register("sw.js",{updateViaCache:"none"}).catch(()=>{}))</script>
+</body></html>
