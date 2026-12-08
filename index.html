@@ -155,6 +155,7 @@ h1,h2{white-space:nowrap}
 .spc .ec{margin:5px 0}
 .stage{position:relative;width:100%}
 .stage .bt{margin:0}
+.sumt{margin-left:10px;height:32px;padding:0 12px;border-radius:16px;background:rgba(255,255,255,.14);color:var(--ink);font-size:13px;font-weight:600}
 .ec.nc{background:transparent;border:2px dashed rgba(245,240,226,.55);color:var(--mute)}
 .coach{flex:none;background:var(--card);color:var(--cink);border-radius:16px;padding:10px 12px;font-size:15px;line-height:1.4;max-height:34vh;overflow-y:auto;box-shadow:0 10px 24px -14px rgba(0,0,0,.6)}
 .coach[hidden]{display:none}
@@ -713,6 +714,7 @@ $('hand').addEventListener('click',e=>{
 });
 $('acts').addEventListener('click',e=>{const b=e.target.closest('button');if(b)human({k:b.dataset.a})});
 $('board').addEventListener('click',e=>{
+  const sm=e.target.closest('[data-sum]');if(sm){OPT.sum=sm.dataset.sum==='1';try{localStorage.setItem('dom-style-v1',JSON.stringify(OPT))}catch(x){}drawBoard();return}
   const nx=e.target.closest('[data-next]');if(nx){nextOrRestart(nx.dataset.next);return}
   const bd=e.target.closest('[data-bid]');if(bd){human({k:'bid',v:+bd.dataset.bid});return}
   const tr=e.target.closest('[data-tr]');if(tr){const v=tr.dataset.tr;human({k:'trump',v:v==='d'||v==='nt'?v:+v});return}
@@ -902,9 +904,11 @@ function boardLine(){
     bd.innerHTML=`<div class="startrow${tg?' tgt':''}" ${tg?'data-to="S"':''}>${G.turn===0?(G.forced?'Start the game with your highest double':'Lead with any domino'):'Waiting for the first domino'}</div>`;return;
   }
   let foot='';
-  if(G.mode==='fives'){const sum=D.endSum(G),P=endParts();foot=`<div class="bone">Open ends: ${P.join(' + ')} = <b style="color:var(--ink)">&nbsp;${sum}</b>${sum&&sum%5===0?'&nbsp;<span style="color:var(--gold)">(multiple of 5)</span>':''}</div>`}
+  if(G.mode==='fives'){
+    if(OPT.sum!==false){const sum=D.endSum(G),P=endParts();foot=`<div class="bone">Open ends: ${P.join(' + ')} = <b style="color:var(--ink)">&nbsp;${sum}</b>${sum&&sum%5===0?'&nbsp;<span style="color:var(--gold)">(multiple of 5)</span>':''}<button class="sumt" data-sum="0">Hide</button></div>`}
+    else foot=`<div class="bone"><button class="sumt" data-sum="1">Show total</button></div>`;
+  }
   if(OPT.coach&&G.spinner&&!(G.arms.L.length&&G.arms.R.length))foot+='<div class="bone">The spinner opens up and down once both its sides are covered</div>';
-  if(G.mode==='fives'&&G.spinner&&(G.arms.L.length&&G.arms.R.length)&&(!G.arms.U.length||!G.arms.D.length))foot+='<div class="bone">Dashed circles: open, but not counted until a domino is played there</div>';
   bd.innerHTML=`<div class="stage" id="stg"></div>${foot}`;
   const {items,chips}=layoutLine();
   let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;
