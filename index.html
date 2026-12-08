@@ -87,6 +87,7 @@ h1,h2{white-space:nowrap}
 <button class="iconb" id="gHelp" aria-label="How to play"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 3.5 2.3c-.7.3-1 .9-1 1.7"/><path d="M12 17h.01"/></svg></button></div>
 <div class="players" id="players"></div>
 <div class="board" id="board"></div>
+<div class="coach" id="coach" hidden aria-live="polite"></div>
 <div class="msg" id="msg" aria-live="polite"></div>
 <div class="acts" id="acts"></div>
 <div class="hand" id="hand"></div>
@@ -100,7 +101,7 @@ h1,h2{white-space:nowrap}
 .rl{display:flex;flex-direction:column;gap:3px;font-size:13px;color:var(--mute);line-height:1.15}
 .rl b{color:var(--ink);font-size:14px;font-weight:600}
 .endv{display:inline-flex;align-items:center;justify-content:center;min-width:28px;height:24px;border-radius:12px;background:var(--ink);color:#1b2a22;font-weight:700;font-size:14px;padding:0 7px;align-self:flex-start}
-.chips{display:flex;flex-wrap:wrap;gap:3px;align-items:center}
+.chips{display:flex;flex-wrap:wrap;gap:0;row-gap:4px;align-items:center}
 .badge{font-size:11.5px;font-weight:600;padding:1px 7px;border-radius:9px;background:var(--gold);color:#3a2b00;align-self:flex-start;white-space:nowrap}
 .badge.dbl{background:var(--red);color:#fff}
 .startrow{display:flex;align-items:center;justify-content:center;gap:10px;padding:6px 0 10px;color:var(--mute);font-size:14px}
@@ -128,7 +129,29 @@ h1,h2{white-space:nowrap}
 .bids button.pass{grid-column:span 2;background:var(--cline)}
 .trumps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-top:10px}
 .trumps button{height:46px;border-radius:12px;background:var(--btn);font-weight:600;font-size:14px}
-.trumps button.sug{outline:2px solid var(--red)}
+.trumps button.sug,.bids button.sug{outline:3px solid var(--red);outline-offset:1px}
+.line{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;row-gap:12px;padding:6px 0}
+.bt{display:inline-flex;margin:0 .5px;border-radius:6px}
+.bt.new{filter:drop-shadow(0 0 4px #ffe27a) drop-shadow(0 0 8px rgba(242,204,91,.9));animation:pop .35s ease-out}
+@keyframes pop{from{transform:scale(.6);opacity:.2}}
+.grp{display:inline-flex;align-items:center;flex-wrap:nowrap}
+.spc{display:inline-flex;flex-direction:column;align-items:center;margin:0 .5px}
+.spc .bt{margin:.5px 0}
+.ec{display:inline-flex;align-items:center;justify-content:center;min-width:30px;height:30px;border-radius:15px;background:rgba(255,255,255,.16);color:var(--ink);font-weight:700;font-size:15px;margin:0 5px;padding:0 6px;cursor:default}
+.ec.tgt{background:var(--gold);color:#3a2b00;cursor:pointer;animation:pulse2 1s ease-in-out infinite;min-width:44px;height:40px;border-radius:20px}
+.ec.cp{box-shadow:0 0 0 3px var(--red)}
+@keyframes pulse2{50%{transform:scale(1.12)}}
+.spc .ec{margin:5px 0}
+.coach{flex:none;background:var(--card);color:var(--cink);border-radius:16px;padding:10px 12px;font-size:15px;line-height:1.4;max-height:34vh;overflow-y:auto;box-shadow:0 10px 24px -14px rgba(0,0,0,.6)}
+.coach[hidden]{display:none}
+.coach .ch{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;font-size:13px;font-weight:700;color:var(--red);letter-spacing:.3px}
+.coach .ch button{font-size:13px;color:var(--cmute);font-weight:500;height:32px;padding:0 4px}
+.coach p{margin:0 0 6px}.coach p:last-child{margin-bottom:0}
+.coach b{color:var(--cink)}
+.coach .nx{display:flex;justify-content:flex-end;margin-top:6px}
+.coach .nx button{height:42px;padding:0 22px;border-radius:21px;background:var(--red);color:#fff;font-weight:600}
+.ht.pick{transform:translateY(-10px);filter:drop-shadow(0 0 0 transparent);outline:3px solid var(--red);outline-offset:2px}
+
 .overlay{position:absolute;inset:0;display:grid;place-items:center;padding:12px;background:rgba(0,0,0,.25);border-radius:18px;z-index:5}
 .sbt{width:100%;border-collapse:collapse;margin-top:8px;font-size:15px;font-variant-numeric:tabular-nums}
 .sbt td{padding:5px 4px;border-top:1px solid var(--cline);text-align:right}.sbt td:first-child{text-align:left}
@@ -473,7 +496,11 @@ function winner(G){
   if(G.mode==='train'){const mn=Math.min(...G.scores);return G.scores.indexOf(mn)}
   const mx=Math.max(...G.scores);return G.scores.indexOf(mx);
 }
-return{set,pip,dbl,same,has,hp,ends,endSum,tEnd,trainTargets,isTrump,leadSuit,follows,count,trickWinner,newMatch,legal,apply,cpu,nextRound,winner};
+function scoreIf(G,m){
+  if(m.k!=='play')return 0;const keep={start:G.start,spinner:G.spinner,forced:G.forced};linePlace(G,m.t,m.to);const s=endSum(G);
+  if(m.to==='S'){G.start=keep.start;G.spinner=keep.spinner;G.forced=keep.forced}else G.arms[m.to].pop();return s;
+}
+return{scoreIf,evalHand:fEval,set,pip,dbl,same,has,hp,ends,endSum,tEnd,trainTargets,isTrump,leadSuit,follows,count,trickWinner,newMatch,legal,apply,cpu,nextRound,winner};
 })();
 if(typeof module!=='undefined')module.exports=D;
 
@@ -503,7 +530,7 @@ const TRN=['Blanks','Aces','Deuces','Treys','Fours','Fives','Sixes'];
 const trumpName=v=>v==='d'?'Doubles':v==='nt'?'Follow me':TRN[v];
 
 /* ---------- style ---------- */
-let OPT={tile:'ivory',num:'hi',table:'jade'};try{Object.assign(OPT,JSON.parse(localStorage.getItem('dom-style-v1'))||{})}catch(e){}
+let OPT={tile:'ivory',num:'hi',table:'jade',coach:true};try{Object.assign(OPT,JSON.parse(localStorage.getItem('dom-style-v1'))||{})}catch(e){}
 const PC=['#000','#1f5fae','#2f8a4f','#c8312f','#6b3fa0','#1b1b1b','#d06a12','#0f7c86','#7a3b1d','#b0306f','#3f6a14','#8a6d00','#2b4d8f'];
 const TILES={
   ivory:{name:'Ivory',bg:'#fbf6e9',edge:'#cdbf9c',line:'#7d6f52',pip:v=>'#1b1b1b',brass:'#b08a3c'},
@@ -568,11 +595,12 @@ function openSetup(m){
   SU=Object.assign({},M.def,saved);
   $('suTitle').textContent=M.name;$('suSub').textContent=M.d;
   $('suOpts').innerHTML=Object.entries(M.opts).map(([k,vals])=>`<div class="lbl">${OLAB[k]}</div><div class="chipset" data-k="${k}">${vals.map(v=>`<button data-v="${v}" aria-pressed="${SU[k]==v}">${optLabel(k,v,m)}</button>`).join('')}</div>`).join('');
+  $('suOpts').insertAdjacentHTML('beforeend',`<div class="lbl">Coach</div><div class="chipset" id="coachSet"><button data-c="1" aria-pressed="${OPT.coach}">Coach me as I play</button><button data-c="0" aria-pressed="${!OPT.coach}">Just play</button></div>`);
   $('suRules').innerHTML=M.rules.map(r=>`<li>${esc(r)}</li>`).join('');
   const sv=loadSave(m);$('suResume').hidden=!sv;$('suStart').textContent=sv?'Start a new game':'Start game';
   $('setup').hidden=false;
 }
-$('suOpts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const k=b.parentNode.dataset.k;SU[k]=+b.dataset.v;[...b.parentNode.children].forEach(x=>x.setAttribute('aria-pressed',x===b))});
+$('suOpts').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;if(b.dataset.c){OPT.coach=b.dataset.c==='1';try{localStorage.setItem('dom-style-v1',JSON.stringify(OPT))}catch(x){}[...b.parentNode.children].forEach(x=>x.setAttribute('aria-pressed',x===b));return}const k=b.parentNode.dataset.k;SU[k]=+b.dataset.v;[...b.parentNode.children].forEach(x=>x.setAttribute('aria-pressed',x===b))});
 $('suCancel').addEventListener('click',()=>{$('setup').hidden=true});
 $('suStart').addEventListener('click',()=>{
   const old=loadSave(mode);if(old&&started(old))record(old,'quit');
@@ -583,7 +611,7 @@ $('suResume').addEventListener('click',()=>{G=loadSave(mode);$('setup').hidden=t
 
 /* ---------- game screen ---------- */
 function show(v){view=v;['home','game','stats'].forEach(s=>$(s).hidden=s!==v)}
-function enterGame(){sel=null;show('game');save();let seen=false;try{seen=localStorage.getItem('dom-tut-'+G.mode)}catch(e){}if(!seen)openTut(G.mode);loop()}
+function enterGame(){sel=null;show('game');save();loop()}
 $('gHome').addEventListener('click',()=>{clearTimeout(T);save();show('home');drawHome()});
 $('gHelp').addEventListener('click',()=>openTut(G.mode));
 function openRules(m){const M=MODES[m];$('hlTitle').textContent=M.name+' rules';$('hlRules').innerHTML=M.rules.map(r=>`<li>${esc(r)}</li>`).join('');$('help').hidden=false}
@@ -619,6 +647,7 @@ function render(){
   $('gTitle').textContent=MODES[G.mode].name;$('gSub').textContent=subLine();playersStrip();
   const L=myLegal(),plays=L.filter(m=>m.k==='play');
   targets=sel?plays.filter(m=>D.same(m.t,sel)).map(m=>m.to):[];
+  const C=OPT.coach?coach():null;CPICK=C?C.pick:null;PICK=CPICK&&CPICK.k==='play'?CPICK:null;
   if(G.mode==='42')board42(L);else if(G.mode==='train')boardTrain();else boardLine();
   if(G.phase==='roundOver'||G.phase==='over')$('board').insertAdjacentHTML('beforeend',`<div class="overlay">${resultPanel()}</div>`);
   // message
@@ -632,7 +661,9 @@ function render(){
     else if(L[0]&&L[0].k==='pass')you='No match. You have to pass';
     m=(m?m+'. ':'')+`<em>${you}</em>`;
   }
-  $('msg').innerHTML=m;
+  $('msg').innerHTML=m;$('msg').hidden=!!C;
+  $('coach').hidden=!C;
+  if(C)$('coach').innerHTML=`<div class="ch"><span>COACH</span><button data-coff>Turn off</button></div>${C.out.map(x=>`<p>${x}</p>`).join('')}${waiting()?'<div class="nx"><button data-cn>Next</button></div>':''}`;
   // actions
   const a=[];if(L.some(x=>x.k==='draw'))a.push('<button class="pill" data-a="draw">Draw</button>');if(L.some(x=>x.k==='pass'))a.push('<button class="pill alt" data-a="pass">Pass</button>');
   $('acts').innerHTML=a.join('');
@@ -645,7 +676,7 @@ function render(){
 }
 function handTile(t,i,o,px,plays){
   const ok=plays.some(m=>D.same(m.t,t)),isSel=sel&&D.same(sel,t),myTurnPlay=G.turn===0&&(G.phase==='play'||(G.mode!=='42'&&G.phase==='play'));
-  const c=isSel?'sel':ok?'ok':(myTurnPlay&&plays.length?'no':'');
+  const c=(isSel?'sel':ok?'ok':(myTurnPlay&&plays.length?'no':''))+(PICK&&!isSel&&D.same(PICK.t,t)?' pick':'');
   return `<button class="ht ${c}" data-i="${i}" aria-label="${t[0]}-${t[1]}${ok?', playable':''}">${dsvg(t[0],t[1],o,px)}</button>`;
 }
 $('hand').addEventListener('click',e=>{
@@ -663,7 +694,7 @@ $('board').addEventListener('click',e=>{
   const tr=e.target.closest('[data-tr]');if(tr){const v=tr.dataset.tr;human({k:'trump',v:v==='d'||v==='nt'?v:+v});return}
   const r=e.target.closest('[data-to]');if(r&&sel){const to=r.dataset.to,toV=to==='M'||isNaN(+to)?to:+to;const m=myLegal().find(m=>m.k==='play'&&D.same(m.t,sel)&&String(m.to)===String(toV));if(m)human(m)}
 });
-function human(m){if(!G||G.turn!==0)return;if(!D.legal(G,0).some(x=>JSON.stringify(x)===JSON.stringify(m)))return;sel=null;D.apply(G,m);G.moves++;save();loop()}
+function human(m){if(!G||G.turn!==0)return;if(!D.legal(G,0).some(x=>JSON.stringify(x)===JSON.stringify(m)))return;sel=null;D.apply(G,m);G.moves++;G.n=(G.n||0)+1;G.ack=G.n;save();loop()}
 function nextOrRestart(k){
   if(k==='next'){D.nextRound(G);sel=null;save();loop()}
   else if(k==='again'){const o=SU&&mode===G.mode?SU:MODES[G.mode].def;G=D.newMatch(G.mode,Object.assign({},MODES[G.mode].def,(()=>{try{return JSON.parse(localStorage.getItem('dom-setup-'+G.mode))||{}}catch(e){return{}}})()));G.id=gid();G.t=0;G.moves=0;save();loop()}
@@ -673,32 +704,154 @@ function loop(){
   clearTimeout(T);if(!G||view!=='game')return;render();if(!$('tut').hidden||!$('help').hidden)return;
   if(G.phase==='over'){if(!G.recorded){record(G,D.winner(G)===0?'won':'lost');save();clearSave(G.mode)}return}
   if(G.phase==='roundOver'||G.turn===0)return;
-  const m=D.cpu(G);let d=m.k==='draw'?320:700;
+  if(waiting())return;
+  const m=D.cpu(G);let d=m.k==='draw'?320:700;if(OPT.coach)d=m.k==='draw'?600:900;
   if(G.mode==='42'){if(G.phase!=='play')d=650;else if(!G.trick.length&&G.lastTrick&&G.last&&G.last.k==='play')d=1400}
-  T=setTimeout(()=>{if(!G||view!=='game'||!$('tut').hidden||!$('help').hidden)return;D.apply(G,m);save();loop()},d);
+  T=setTimeout(()=>{if(!G||view!=='game'||!$('tut').hidden||!$('help').hidden)return;D.apply(G,m);G.n=(G.n||0)+1;save();loop()},d);
 }
+
+/* ---------- coach ---------- */
+const ts=t=>`${t[0]}-${t[1]}`;
+const ARM={L:'left end',R:'right end',U:'top end',D:'bottom end',S:'start'};
+const suitName=S=>S==='d'?'Doubles':TRN[S];
+function waiting(){return OPT.coach&&G&&G.last&&G.last.p!==0&&G.last.k!=='draw'&&(G.n||0)!==(G.ack||0)&&G.phase!=='over'}
+function getPick(){if(G.turn!==0||G.phase==='roundOver'||G.phase==='over')return null;if(G._pkn===G.n&&G._pk)return G._pk;const m=D.cpu(G);G._pk=m;G._pkn=G.n;return m}
+function coach(){
+  const out=[],L=G.last,who=L?nm(L.p):'';let pick=null;
+  if(G.phase==='roundOver'||G.phase==='over')return{out:['The round is over. Check the summary, then carry on when you are ready.'],pick};
+  if(G.mode==='42')return coach42(out,L,who);
+  if(G.mode==='train')return coachTrain(out,L,who);
+  // line games
+  if(L&&L.p!==0){
+    if(L.k==='play')out.push(`<b>${who}</b> played <b>${ts(L.t)}</b> (glowing) ${L.to==='S'?'to start the line':`on the ${ARM[L.to]}, matching the ${L.t[0]===L.t[1]?L.t[0]:'number already there'}`}.`+(G.mode==='fives'?` The open ends now add up to <b>${D.endSum(G)}</b>${L.sc?`, a multiple of 5, so ${who} scores <b>${L.sc}</b>`:', which is not a multiple of 5, so no score'}.`:''));
+    else if(L.k==='pass')out.push(`<b>${who}</b> had nothing that fits and the boneyard is empty, so they passed.`);
+  }else if(L&&L.p===0&&L.k==='play')out.push(G.mode==='fives'?(L.sc?`You played ${ts(L.t)} and scored <b>${L.sc}</b>.`:`You played ${ts(L.t)}. The ends add up to ${D.endSum(G)}, so no score this time.`):`You played ${ts(L.t)}.`);
+  if(L&&L.k==='draw'&&L.p!==0)out.push(`<b>${who}</b> had nothing that fits, so they drew from the boneyard.`);
+  if(G.turn!==0){if(!waiting())out.push(`${NAMES[G.turn]} is thinking…`);return{out,pick}}
+  const mv=D.legal(G,0);
+  if(!G.start){
+    pick=getPick();
+    out.push(G.forced?`You hold the highest double, <b>${ts(G.forced)}</b>, so you start the game with it. Tap it.`:`You won the last round, so you can start with any domino.`);
+    if(G.mode==='fives'){const sc=D.scoreIf(G,pick);out.push(`In All Fives, a double played first becomes the <b>spinner</b>: later it grows in four directions.`+(sc&&sc%5===0?` Starting with ${ts(pick.t)} scores <b>${sc}</b> right away.`:''))}
+    return{out,pick};
+  }
+  const es=D.ends(G),nums=[...new Set(es.map(e=>e.v))];
+  if(mv[0].k==='play'){
+    pick=getPick();
+    out.push(`<b>Your turn.</b> The open ends are ${es.map(e=>`<b>${e.v}</b> (${ARM[e.arm]})`).join(', ')}. To play, a domino needs one of those numbers.`);
+    out.push(`You can play ${[...new Set(mv.map(m=>ts(m.t)))].map(x=>`<b>${x}</b>`).join(', ')} (they are lifted up).`);
+    const multi=new Set(mv.filter(m=>D.same(m.t,pick.t)).map(m=>m.to)).size>1;
+    if(G.mode==='fives'){
+      const sc=D.scoreIf(G,pick);
+      out.push(sc&&sc%5===0?`<b>Coach's pick: ${ts(pick.t)}</b> on the ${ARM[pick.to]} (outlined in red). The ends would add up to ${sc}, so you'd score <b>${sc}</b>.`:`No play scores this turn. <b>Coach's pick: ${ts(pick.t)}</b> (outlined in red): it gets rid of ${D.pip(pick.t)} pips, so you'd be caught holding fewer.`);
+    }else out.push(`<b>Coach's pick: ${ts(pick.t)}</b> (outlined in red). Play heavy dominoes early: if someone else goes out, the pips left in your hand count for them.`);
+    if(multi)out.push(`${ts(pick.t)} fits more than one end. Tap it, then tap the gold circle on the ${ARM[pick.to]}.`);
+  }else if(mv[0].k==='draw')out.push(`<b>Your turn.</b> None of your dominoes has a ${nums.join(' or a ')}, so tap <b>Draw</b> to take one from the boneyard. Keep drawing until one fits.`);
+  else out.push(`Nothing in your hand fits and the boneyard is empty, so tap <b>Pass</b>.`);
+  return{out,pick};
+}
+function coachTrain(out,L,who){
+  let pick=null;
+  if(L&&L.p!==0){
+    if(L.k==='play')out.push(`<b>${who}</b> played <b>${ts(L.t)}</b> (glowing) on ${trainName(L.to)}.`+(L.dbl?` That's a double, so ${who} plays again, and the double must be covered before anyone plays anywhere else.`:''));
+    else if(L.k==='pass')out.push(`<b>${who}</b> couldn't play, even after drawing, so ${who}'s train is now marked <b>Open</b>. You can play on it too.`);
+    else if(L.k==='draw')out.push(`<b>${who}</b> had nothing that fits and drew a domino.`);
+  }else if(L&&L.p===0&&L.k==='play')out.push(`You played ${ts(L.t)} on ${trainName(L.to)}.`+(L.dbl?' A double: you play again.':''));
+  if(G.turn!==0){if(!waiting())out.push(`${NAMES[G.turn]} is thinking…`);return{out,pick}}
+  const mv=D.legal(G,0);
+  if(G.pending!==null)out.push(`<b>A double is waiting</b> on ${trainName(G.pending)}. It needs a <b>${D.tEnd(G,G.pending)}</b>, and that's the only place anyone can play until it's covered.`);
+  else out.push(`<b>Your turn.</b> You can play on ${D.trainTargets(G,0).map(to=>`${trainName(to)} (needs a <b>${D.tEnd(G,to)}</b>)`).join(', ')}.`);
+  if(mv[0].k==='play'){
+    pick=getPick();
+    let why=pick.to===0?'Building your own train keeps it closed, so nobody else can use it.':pick.to==='M'?'Anyone can play on the Mexican train.':`${NAMES[pick.to]}'s train is open, so you can use it.`;
+    if(D.dbl(pick.t))why+=' It is a double, so you will play again right after.';
+    out.push(`<b>Coach's pick: ${ts(pick.t)}</b> on ${trainName(pick.to)} (outlined in red). ${why}`);
+    if(new Set(mv.filter(m=>D.same(m.t,pick.t)).map(m=>String(m.to))).size>1)out.push(`It fits more than one train: tap it, then tap the glowing train.`);
+  }else if(mv[0].k==='draw')out.push(`Nothing in your hand fits, so tap <b>Draw</b> for one domino. If it fits, you can play it.`);
+  else out.push(`Still nothing fits, so tap <b>Pass</b>. Your train will be marked Open until you play on it again.`);
+  return{out,pick};
+}
+function coach42(out,L,who){
+  let pick=null;const bt=G.high.p>=0?G.high.p%2:null;
+  if(L&&L.p!==0){
+    if(L.k==='bid')out.push(L.v?`<b>${who}</b> bid <b>${L.v}</b>: their team says it will take at least ${L.v} of the 42 points.`:`<b>${who}</b> passed.`);
+    else if(L.k==='trump')out.push(`<b>${who}</b> won the bid and called <b>${trumpName(L.v)}</b> as trumps.${typeof L.v==='number'?` Every domino with a ${L.v} is now a trump.`:''}`);
+    else if(L.k==='play'){
+      if(G.trick.length===1)out.push(`<b>${who}</b> led <b>${ts(L.t)}</b>, so <b>${suitName(G.led)}</b> ${G.led===G.trump?'(trumps) ':''}were led.`);
+      else if(G.trick.length){
+        const t=L.t,fol=D.follows(t,G.led,G.trump),tr=D.isTrump(t,G.trump),cur=D.trickWinner(G.trick,G.led,G.trump);
+        out.push(`<b>${who}</b> played <b>${ts(L.t)}</b>`+(fol?`, following ${suitName(G.led)}`:tr?`. With no ${suitName(G.led)} left, they trumped it`:`. With no ${suitName(G.led)} left, they threw off a different domino`)+`. <b>${nm(cur)}</b> is winning the trick so far.`);
+      }
+    }
+  }
+  if(G.phase==='play'&&!G.trick.length&&G.lastTrick&&L&&L.k==='play'){
+    const lt=G.lastTrick,c=lt.pts-1;
+    out.push(`<b>${nm(lt.w)}</b> won the trick${c?`: 1 point plus ${c} in count dominoes`:' (1 point)'}. Us <b>${G.pts[0]}</b>, Them <b>${G.pts[1]}</b>. ${bt===0?'Your team':'Their team'} needs ${G.high.v} to make the bid.`);
+  }
+  if(G.turn!==0){if(!waiting())out.push(`${nm(G.turn)} is thinking…`);return{out,pick}}
+  pick=getPick();
+  if(G.phase==='bid'){
+    const e=D.evalHand(G.hands[0]),forced=G.dealer===0&&G.high.p<0;
+    if(forced)out.push(`Everyone passed, so as dealer you <b>must bid at least 30</b>.`);
+    if(e.bid){const n=typeof e.tr==='number'?G.hands[0].filter(t=>D.has(t,e.tr)).length:G.hands[0].filter(D.dbl).length;out.push(`Your best trumps would be <b>${trumpName(e.tr)}</b>: you hold ${n} of them. That supports a bid around <b>${e.bid}</b>.`)}
+    else if(!forced)out.push(`No suit is strong enough to lead the hand (you want 4 or more of one number, including its double). Passing is the safe call.`);
+    out.push(pick.v?`<b>Coach's pick: bid ${pick.v}</b> (outlined).`:`<b>Coach's pick: Pass</b> (outlined).`);
+    if(G.high.p===2)out.push('Hank, your partner, already has the high bid, so you only need to outbid him with a much better hand.');
+    return{out,pick};
+  }
+  if(G.phase==='trump'){out.push(`You won the bid at <b>${G.high.v}</b>. Now name trumps: pick the number you hold the most of, ideally with its double. <b>Coach's pick: ${trumpName(pick.v)}</b> (outlined).`);return{out,pick}}
+  const h=G.hands[0];
+  if(!G.trick.length)out.push(bt===0?`<b>You lead.</b> Your team won the bid, so leading trumps pulls them out of the other hands.`:`<b>You lead.</b> A double that isn't a trump is the highest of its suit, so it's a safe lead.`);
+  else{
+    const f=h.filter(t=>D.follows(t,G.led,G.trump)),hasT=h.some(t=>D.isTrump(t,G.trump));
+    out.push(`<b>${suitName(G.led)}</b> were led. `+(f.length?`You have ${f.map(t=>`<b>${ts(t)}</b>`).join(', ')}, so you must play one of those.`:`You have none, so you can play anything${hasT&&G.led!==G.trump?'. A trump would win it':''}.`));
+    const cur=D.trickWinner(G.trick,G.led,G.trump);if(cur===2)out.push('Hank is winning this trick, so if you can, give him a count domino (5-5, 6-4, 5-0, 4-1 or 3-2).');
+  }
+  out.push(`<b>Coach's pick: ${ts(pick.t)}</b> (outlined in red).`);
+  return{out,pick};
+}
+$('coach').addEventListener('click',e=>{
+  if(e.target.closest('[data-cn]')){G.ack=G.n;save();loop()}
+  if(e.target.closest('[data-coff]')){OPT.coach=false;try{localStorage.setItem('dom-style-v1',JSON.stringify(OPT))}catch(x){}loop()}
+});
 
 /* ---------- boards ---------- */
 function rowHTML(to,label,sub,end,tiles,extra=''){
   const tg=targets.map(String).includes(String(to));
   return `<div class="row${tg?' tgt':''}" ${tg?`data-to="${to}"`:''}><div class="rl"><b>${label}</b>${sub?`<span>${sub}</span>`:''}<span class="endv" title="Open end">${end}</span>${extra}</div><div class="chips">${tiles||'<span class="empty">Empty</span>'}</div></div>`;
 }
-const chainTiles=arr=>arr.map(o=>D.dbl(o)?dsvg(o[0],o[1],'v',18):dsvg(o[0],o[1],'h',18)).join('');
+const lastPlay=()=>G.last&&G.last.k==='play'?G.last.t:null;
+const isNew=t=>{const l=lastPlay();return l&&((l[0]===t[0]&&l[1]===t[1])||(l[0]===t[1]&&l[1]===t[0]))};
+const bt=(a,b,o,px)=>`<span class="bt${isNew([a,b])?' new':''}">${dsvg(a,b,o,px)}</span>`;
+const chainTiles=arr=>arr.map(o=>D.dbl(o)?bt(o[0],o[1],'v',18):bt(o[0],o[1],'h',18)).join('');
+let PICK=null,CPICK=null;
+function ec(arm,v){const tg=targets.includes(arm),cp=PICK&&PICK.to===arm&&sel&&D.same(sel,PICK.t);return`<button class="ec${tg?' tgt':''}${cp?' cp':''}" ${tg?`data-to="${arm}" aria-label="Play on the ${arm==='L'?'left':arm==='R'?'right':arm==='U'?'top':'bottom'} end"`:'tabindex="-1" aria-label="Open end '+v+'"'}>${v}</button>`}
 function boardLine(){
-  const A=G.arms,s=G.start;let h='';
+  const A=G.arms,s=G.start,U=20;let h='';
   if(!s){
     const tg=targets.includes('S');
-    h=`<div class="startrow${tg?' tgt':''}" ${tg?'data-to="S"':''}>${G.forced&&G.turn===0?'Lead with your highest double':'Waiting for the first domino'}</div>`;
+    h=`<div class="startrow${tg?' tgt':''}" ${tg?'data-to="S"':''}>${G.turn===0?(G.forced?'Start the game with your highest double':'Lead with any domino'):'Waiting for the first domino'}</div>`;
   }else{
-    const es=D.ends(G),ev=a=>(es.find(e=>e.arm===a)||{}).v;
-    h=`<div class="startrow">First domino ${D.dbl(s)?dsvg(s[0],s[1],'v',22):dsvg(s[0],s[1],'h',22)}${G.spinner?'<span class="badge">Spinner</span>':''}</div>`;
-    h+=rowHTML('L','Left end','',ev('L'),chainTiles(A.L));
-    h+=rowHTML('R','Right end','',ev('R'),chainTiles(A.R));
+    const es=D.ends(G),ev=a=>(es.find(e=>e.arm===a)||{}).v,open=a=>es.some(e=>e.arm===a);
+    const it=[];
+    it.push(ec('L',ev('L')));
+    A.L.slice().reverse().forEach(o=>it.push(D.dbl(o)?bt(o[1],o[0],'v',U):bt(o[1],o[0],'h',U)));
     if(G.spinner){
-      if(A.L.length&&A.R.length){h+=rowHTML('U','Up','from spinner',ev('U'),chainTiles(A.U));h+=rowHTML('D','Down','from spinner',ev('D'),chainTiles(A.D))}
-      else h+='<div class="bone">Up and down open once both sides of the spinner are covered</div>';
-    }
-    if(G.mode==='fives')h+=`<div class="bone">Open ends total <b style="color:var(--ink)">&nbsp;${D.endSum(G)}</b></div>`;
+      let c='';
+      if(open('U'))c+=ec('U',ev('U'));
+      c+=A.U.slice().reverse().map(o=>D.dbl(o)?bt(o[1],o[0],'h',U):bt(o[1],o[0],'v',U)).join('');
+      c+=bt(s[0],s[1],'v',U);
+      c+=A.D.map(o=>D.dbl(o)?bt(o[0],o[1],'h',U):bt(o[0],o[1],'v',U)).join('');
+      if(open('D'))c+=ec('D',ev('D'));
+      it.push(`<span class="spc">${c}</span>`);
+    }else it.push(D.dbl(s)?bt(s[0],s[1],'v',U):bt(s[0],s[1],'h',U));
+    A.R.forEach(o=>it.push(D.dbl(o)?bt(o[0],o[1],'v',U):bt(o[0],o[1],'h',U)));
+    it.push(ec('R',ev('R')));
+    const n=it.length,grp=x=>`<span class="grp">${x}</span>`;
+    const L=n<=3?grp(it.join('')):grp(it[0]+it[1])+it.slice(2,n-2).join('')+grp(it[n-2]+it[n-1]);
+    h=`<div class="line">${L}</div>`;
+    if(G.spinner&&!(A.L.length&&A.R.length))h+='<div class="bone">The spinner opens up and down once both its sides are covered</div>';
+    if(G.mode==='fives')h+=`<div class="bone">Open ends add up to <b style="color:var(--ink)">&nbsp;${D.endSum(G)}</b></div>`;
   }
   h+=`<div class="bone">Boneyard: ${plural(G.bone.length,'domino')}</div>`;
   $('board').innerHTML=h;
@@ -726,8 +879,8 @@ function board42(L){
   if(G.phase==='bid'||G.phase==='trump'){
     const bids=G.bids.map(b=>`${nm(b.p)}: ${b.v?b.v:'pass'}`).join(' · ')||'Bidding starts left of the dealer';
     let inner=`<p>${esc(bids)}</p>`;
-    if(G.turn===0&&G.phase==='bid')inner+=`<div class="bids">${L.map(m=>m.v?`<button data-bid="${m.v}">${m.v}</button>`:`<button class="pass" data-bid="0">Pass</button>`).join('')}</div>`;
-    if(G.turn===0&&G.phase==='trump'){const sug=suggestTrump();inner+=`<div class="trumps">${[0,1,2,3,4,5,6,'d','nt'].map(v=>`<button data-tr="${v}" class="${v===sug?'sug':''}">${trumpName(v)}</button>`).join('')}</div><p style="font-size:13px">Outlined: suggested from your hand</p>`}
+    if(G.turn===0&&G.phase==='bid')inner+=`<div class="bids">${L.map(m=>{const sg=CPICK&&CPICK.k==='bid'&&CPICK.v===m.v?' sug':'';return m.v?`<button class="${sg}" data-bid="${m.v}">${m.v}</button>`:`<button class="pass${sg}" data-bid="0">Pass</button>`}).join('')}</div>`;
+    if(G.turn===0&&G.phase==='trump'){const sug=CPICK&&CPICK.k==='trump'?CPICK.v:suggestTrump();inner+=`<div class="trumps">${[0,1,2,3,4,5,6,'d','nt'].map(v=>`<button data-tr="${v}" class="${v===sug?'sug':''}">${trumpName(v)}</button>`).join('')}</div><p style="font-size:13px">Outlined: the best fit for your hand</p>`}
     center=`<div class="panel" style="max-width:340px"><h3>${G.phase==='bid'?'Bidding':'Name trumps'}</h3>${inner}</div>`;
   }
   $('board').innerHTML=`<div class="t42"><div></div>${seat(2,cnt(2))}<div></div>${seat(1,cnt(1))}${center}${seat(3,cnt(3))}<div></div>${seat(0,G.dealer===0?'Dealer':'')}<div></div><div class="info42">${info}<span>Dealer: ${nm(G.dealer)}</span></div></div>`;
